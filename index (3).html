@@ -1,0 +1,2031 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>바당 지기 — 해녀 활동 지원 서비스</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+/* ============================================================
+   디자인 시스템 (고령층 최적화: 큰 글씨 · 큰 버튼 · 높은 대비)
+   ============================================================ */
+:root {
+  --color-primary-deep: #0B4F6C;
+  --color-primary-light: #1E7A93;
+  --color-primary-gradient: linear-gradient(135deg, #0B4F6C 0%, #1E7A93 100%);
+
+  --color-accent: #F4A300;
+  --color-accent-hover: #DB9200;
+
+  --color-risk-safe: #1F7A45;      /* 색맹 배려: 초록 채도 낮춤 */
+  --color-risk-caution: #C67C00;
+  --color-risk-danger: #C0392B;
+
+  --color-bg: #F7FAFC;
+  --color-bg-card: #FFFFFF;
+
+  --color-text-primary: #1A1A1A;
+  --color-text-secondary: #4A5560;
+  --color-text-inverse: #FFFFFF;
+
+  --color-success: #1F7A45;
+  --color-error: #C0392B;
+  --color-disabled: #C4CBD2;
+
+  --shadow-card: 0 2px 8px rgba(11, 79, 108, 0.08);
+  --shadow-card-hover: 0 4px 16px rgba(11, 79, 108, 0.14);
+
+  --radius-card: 16px;
+  --radius-button: 12px;
+  --radius-badge: 999px;
+
+  --space-1: 8px;
+  --space-2: 16px;
+  --space-3: 24px;
+  --space-4: 32px;
+  --space-5: 48px;
+
+  --font-family: 'Pretendard', 'Noto Sans KR', 'Nanum Gothic', sans-serif;
+  --font-size-caption: 16px;   /* 고령층: 보조 텍스트도 16px 이상 */
+  --font-size-body: 20px;      /* 기본 텍스트 20px */
+  --font-size-body-lg: 22px;
+  --font-size-h3: 24px;
+  --font-size-h2: 28px;
+  --font-size-h1: 34px;
+  --font-size-metric: 40px;
+  --line-height-body: 1.65;
+  --line-height-heading: 1.4;
+  --font-weight-regular: 400;
+  --font-weight-bold: 700;
+  --font-weight-extrabold: 800;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html { font-size: 16px; }
+body {
+  font-family: var(--font-family);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
+  color: var(--color-text-primary);
+  background: var(--color-bg);
+  min-height: 100vh;
+}
+h1 { font-size: var(--font-size-h1); line-height: var(--line-height-heading); font-weight: var(--font-weight-extrabold); }
+h2 { font-size: var(--font-size-h2); line-height: var(--line-height-heading); font-weight: var(--font-weight-bold); }
+h3 { font-size: var(--font-size-h3); line-height: var(--line-height-heading); font-weight: var(--font-weight-bold); }
+
+button { font-family: inherit; cursor: pointer; }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+/* ============================================================
+   인트로
+   ============================================================ */
+#intro {
+  position: fixed; inset: 0; z-index: 1000;
+  background: var(--color-primary-gradient);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  overflow: hidden;
+  transition: opacity 0.6s ease;
+}
+#intro.hide { opacity: 0; pointer-events: none; }
+#intro .wave-layer { position: absolute; left: 0; right: 0; bottom: 0; height: 38%; opacity: 0.5; }
+#intro .intro-logo { color: var(--color-text-inverse); text-align: center; animation: introUp 1.2s ease both; z-index: 2; }
+#intro .intro-logo .mark { font-size: 64px; display: block; margin-bottom: var(--space-2); }
+#intro .intro-logo h1 { color: var(--color-text-inverse); }
+#intro .intro-logo p { font-size: var(--font-size-body); opacity: 0.9; margin-top: var(--space-1); }
+#intro .skip-btn {
+  position: absolute; top: var(--space-3); right: var(--space-3);
+  min-width: 48px; min-height: 48px; padding: 10px 20px;
+  background: rgba(255,255,255,0.2); color: var(--color-text-inverse);
+  border: 1px solid rgba(255,255,255,0.6); border-radius: var(--radius-button);
+  font-size: 18px; z-index: 3;
+}
+@keyframes introUp { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes waveMove { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+#intro .wave-layer svg { width: 200%; height: 100%; animation: waveMove 6s linear infinite; }
+@media (prefers-reduced-motion: reduce) { #intro { display: none !important; } * { animation: none !important; transition: none !important; } }
+
+/* ============================================================
+   헤더
+   ============================================================ */
+header.app-header {
+  background: var(--color-primary-gradient);
+  color: var(--color-text-inverse);
+  padding: var(--space-2) var(--space-3);
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-2);
+  flex-wrap: wrap;
+  position: sticky; top: 0; z-index: 100;
+}
+header.app-header .brand { display: flex; align-items: center; gap: 10px; }
+header.app-header .brand .mark { font-size: 30px; }
+header.app-header .brand h1 { font-size: var(--font-size-h3); color: var(--color-text-inverse); }
+header.app-header .brand small { display: block; font-size: var(--font-size-caption); opacity: 0.9; font-weight: var(--font-weight-regular); }
+
+/* 로그인 후 사용자 메뉴 */
+.user-menu { position: relative; }
+.user-menu .um-btn {
+  min-height: 48px; padding: 8px 16px; border-radius: var(--radius-button);
+  border: 1px solid rgba(255,255,255,0.5); background: rgba(255,255,255,0.12);
+  color: var(--color-text-inverse); font-size: 18px; font-weight: var(--font-weight-bold);
+  display: flex; align-items: center; gap: 8px;
+}
+.user-menu .um-list {
+  position: absolute; right: 0; top: calc(100% + 8px);
+  background: #fff; border-radius: 14px; box-shadow: 0 6px 24px rgba(0,0,0,0.18);
+  min-width: 220px; overflow: hidden; display: none; z-index: 300;
+}
+.user-menu.open .um-list { display: block; }
+.user-menu .um-list button {
+  display: flex; align-items: center; gap: 10px;
+  width: 100%; text-align: left; padding: 16px 18px;
+  background: none; border: none; border-bottom: 1px solid #EEF2F5;
+  font-size: 18px; font-weight: var(--font-weight-bold); color: var(--color-text-primary);
+}
+.user-menu .um-list button:last-child { border-bottom: none; }
+.user-menu .um-list button:hover { background: #F2F7FA; }
+.user-menu .um-list button.danger { color: var(--color-risk-danger); }
+
+.app-body { display: flex; min-height: calc(100vh - 80px); }
+
+nav.tabnav {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 100;
+  background: var(--color-bg-card); border-top: 1px solid #E1E8EE;
+  display: flex; justify-content: space-around;
+  padding: 4px 2px calc(4px + env(safe-area-inset-bottom));
+}
+nav.tabnav button {
+  flex: 1; min-height: 60px; min-width: 48px;
+  background: none; border: none;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  color: var(--color-text-secondary); font-size: 14px; font-weight: var(--font-weight-bold);
+  border-radius: var(--radius-button);
+}
+nav.tabnav button .ico { font-size: 24px; }
+nav.tabnav button.active { color: var(--color-primary-deep); background: rgba(30,122,147,0.10); }
+
+main.content {
+  flex: 1; width: 100%; max-width: 1000px; margin: 0 auto;
+  padding: var(--space-3) var(--space-2) 100px;
+  animation: fadeSlide 0.35s ease both;
+}
+@keyframes fadeSlide { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+
+@media (min-width: 1024px) {
+  nav.tabnav {
+    position: sticky; top: 80px; bottom: auto;
+    flex-direction: column; justify-content: flex-start;
+    width: 230px; min-width: 230px; height: fit-content;
+    border-top: none; padding: var(--space-2); gap: 4px; background: transparent;
+  }
+  nav.tabnav button { flex: none; flex-direction: row; justify-content: flex-start; gap: 12px; font-size: 18px; padding: 4px 14px; width: 100%; min-height: 56px; }
+  main.content { padding-bottom: var(--space-4); }
+}
+
+/* ============================================================
+   공통 컴포넌트
+   ============================================================ */
+.card { background: var(--color-bg-card); border-radius: var(--radius-card); box-shadow: var(--shadow-card); padding: var(--space-3); margin-bottom: var(--space-2); transition: box-shadow 0.2s ease; }
+.card:hover { box-shadow: var(--shadow-card-hover); }
+.card h2, .card h3 { margin-bottom: var(--space-2); }
+
+.grid { display: grid; grid-template-columns: 1fr; gap: var(--space-2); }
+@media (min-width: 600px) { .grid.cols-2 { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 1024px) { .grid.cols-2 { grid-template-columns: 1fr 1fr; } .grid.cols-3 { grid-template-columns: repeat(3, 1fr); } }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 52px; min-width: 52px; padding: 12px 22px;
+  border-radius: var(--radius-button); border: none;
+  font-size: var(--font-size-body); font-weight: var(--font-weight-bold);
+}
+.btn-primary { background: var(--color-primary-deep); color: var(--color-text-inverse); }
+.btn-primary:hover { background: var(--color-primary-light); }
+.btn-accent { background: var(--color-accent); color: #3A2C00; }
+.btn-accent:hover { background: var(--color-accent-hover); }
+.btn-outline { background: transparent; color: var(--color-primary-deep); border: 2px solid var(--color-primary-deep); }
+.btn-outline:hover { background: rgba(11,79,108,0.06); }
+.btn-danger { background: var(--color-risk-danger); color: var(--color-text-inverse); }
+.btn-success { background: var(--color-success); color: var(--color-text-inverse); }
+.btn:disabled { background: var(--color-disabled); color: #fff; cursor: not-allowed; }
+.btn-sm { min-height: 48px; padding: 8px 16px; font-size: 18px; }
+.btn-block { width: 100%; }
+.btn-xl { min-height: 64px; font-size: 22px; }
+
+.badge { display: inline-flex; align-items: center; gap: 4px; border-radius: var(--radius-badge); padding: 5px 14px; font-size: var(--font-size-caption); font-weight: var(--font-weight-bold); color: #fff; }
+.badge-lecture { background: #4A5FBF; }
+.badge-tour { background: #1E7A93; }
+.badge-job { background: #1F7A45; }
+.badge-content { background: #B0578D; }
+.badge-public { background: #7A6A2F; }
+.badge-safe { background: var(--color-risk-safe); }
+.badge-caution { background: var(--color-risk-caution); }
+.badge-danger { background: var(--color-risk-danger); }
+.badge-gray { background: var(--color-text-secondary); }
+
+label.field { display: block; margin-bottom: var(--space-2); font-weight: var(--font-weight-bold); font-size: 18px; }
+input, select, textarea {
+  width: 100%; min-height: 56px;
+  border: 2px solid #B4BCC4; border-radius: var(--radius-button);
+  padding: 12px 16px; font-size: var(--font-size-body); font-family: inherit;
+  margin-top: 8px; background: #fff; color: var(--color-text-primary);
+}
+textarea { min-height: 90px; resize: vertical; }
+.form-error { color: var(--color-error); font-size: 18px; font-weight: var(--font-weight-bold); margin-top: 8px; display: none; }
+.form-error.show { display: block; }
+.form-ok { color: var(--color-success); font-size: 18px; font-weight: var(--font-weight-bold); margin-top: 8px; }
+
+.notice { background: #FFF6E3; border: 2px solid var(--color-accent); border-radius: var(--radius-button); padding: 14px 18px; font-size: 18px; color: #6B4E00; margin-bottom: var(--space-2); }
+.notice.blue { background: #E8F3F7; border-color: var(--color-primary-light); color: var(--color-primary-deep); }
+.notice.red { background: #FDECEC; border-color: var(--color-risk-danger); color: #8A2323; }
+.notice.safe { background: #E7F4EC; border-color: var(--color-risk-safe); color: #14532B; }
+
+.muted { color: var(--color-text-secondary); font-size: 18px; }
+.metric { font-size: var(--font-size-metric); font-weight: var(--font-weight-extrabold); color: var(--color-primary-deep); }
+
+/* 위험도 게이지 */
+.gauge-wrap { display: flex; flex-direction: column; align-items: center; }
+.gauge-wrap svg { width: min(280px, 90%); height: auto; }
+.gauge-label { text-align: center; margin-top: -46px; }
+.gauge-label .lv { font-size: var(--font-size-metric); font-weight: var(--font-weight-extrabold); }
+.gauge-label .tx { font-size: var(--font-size-body-lg); font-weight: var(--font-weight-bold); }
+
+/* 캘린더 셀 */
+.cal-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--space-2); }
+.cal-cell { border-radius: var(--radius-card); padding: var(--space-2); border: 3px solid transparent; background: #fff; box-shadow: var(--shadow-card); text-align: center; }
+.cal-cell.st-safe { border-color: var(--color-risk-safe); }
+.cal-cell.st-caution { border-color: var(--color-risk-caution); }
+.cal-cell.st-danger { border-color: var(--color-risk-danger); }
+.cal-cell .day { font-weight: var(--font-weight-bold); font-size: 18px; }
+.cal-cell .st-ico { font-size: 30px; margin: 4px 0; }
+.cal-cell .st-tx { font-weight: var(--font-weight-extrabold); font-size: var(--font-size-body); }
+.cal-cell.st-safe .st-tx { color: var(--color-risk-safe); }
+.cal-cell.st-caution .st-tx { color: #8A5A00; }
+.cal-cell.st-danger .st-tx { color: var(--color-risk-danger); }
+.cal-cell .tide { font-size: var(--font-size-caption); color: var(--color-text-secondary); margin-top: 6px; line-height: 1.5; }
+
+/* 지도 */
+#spotMap { position: relative; z-index: 0; width: 100%; height: 360px; border-radius: var(--radius-card); overflow: hidden; background: #EEF4F8; }
+#spotMap .map-fallback { display: flex; align-items: center; justify-content: center; height: 100%; padding: var(--space-2); text-align: center; color: var(--color-text-secondary); font-size: 18px; }
+.map-legend { display: flex; gap: var(--space-2); flex-wrap: wrap; margin-top: var(--space-1); font-size: var(--font-size-caption); color: var(--color-text-secondary); }
+.map-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.map-legend i { width: 14px; height: 14px; border-radius: 50%; display: inline-block; border: 2px solid #fff; box-shadow: 0 0 2px rgba(0,0,0,0.4); }
+
+/* 표 */
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 18px; min-width: 560px; }
+th, td { padding: 12px 14px; text-align: left; border-bottom: 1px solid #E1E8EE; }
+th { background: #EEF4F8; color: var(--color-primary-deep); font-size: var(--font-size-caption); }
+
+/* 막대 차트 */
+.bar-chart { display: flex; align-items: flex-end; gap: 10px; height: 190px; padding-top: var(--space-2); }
+.bar-chart .bar-col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; min-width: 30px; }
+.bar-chart .bar { width: 100%; max-width: 56px; border-radius: 8px 8px 0 0; background: var(--color-primary-gradient); min-height: 2px; transition: height 0.6s ease; }
+.bar-chart .bar-val { font-size: 15px; font-weight: var(--font-weight-bold); color: var(--color-primary-deep); }
+.bar-chart .bar-lb { font-size: 13px; color: var(--color-text-secondary); margin-top: 4px; white-space: nowrap; }
+
+/* 컨디션 버튼 */
+.cond-row { display: flex; gap: var(--space-1); flex-wrap: wrap; }
+.cond-row button { flex: 1; min-width: 64px; min-height: 72px; border: 2px solid #B4BCC4; border-radius: var(--radius-button); background: #fff; font-size: 16px; font-weight: var(--font-weight-bold); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.cond-row button .e { font-size: 26px; }
+.cond-row button.sel { border-color: var(--color-primary-deep); background: rgba(30,122,147,0.10); }
+
+.list-item { border: 1px solid #E1E8EE; border-radius: var(--radius-button); padding: var(--space-2); margin-bottom: var(--space-1); background: #fff; }
+.list-item .row1 { display: flex; align-items: center; gap: var(--space-1); flex-wrap: wrap; margin-bottom: 4px; }
+.list-item h4 { font-size: var(--font-size-body); }
+
+.subtabs { display: flex; gap: var(--space-1); flex-wrap: wrap; margin-bottom: var(--space-2); }
+.subtabs button { min-height: 48px; padding: 8px 18px; border-radius: var(--radius-badge); border: 2px solid #B4BCC4; background: #fff; font-size: 18px; font-weight: var(--font-weight-bold); color: var(--color-text-secondary); }
+.subtabs button.active { background: var(--color-primary-deep); border-color: var(--color-primary-deep); color: #fff; }
+
+/* 전략 비교표 */
+.compare-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-2); }
+.compare-col { border: 2px solid #E1E8EE; border-radius: var(--radius-card); padding: var(--space-2); text-align: center; }
+.compare-col.reco { border-color: var(--color-accent); box-shadow: 0 0 0 3px rgba(244,163,0,0.18); }
+.compare-col h4 { font-size: var(--font-size-body-lg); margin-bottom: 6px; }
+.compare-col .cprice { font-size: 26px; font-weight: var(--font-weight-extrabold); color: var(--color-primary-deep); margin: 6px 0; }
+.compare-col .crow { font-size: 16px; margin: 4px 0; color: var(--color-text-secondary); }
+@media (max-width: 560px) { .compare-grid { grid-template-columns: 1fr; } }
+
+/* ============================================================
+   인증(로그인/회원가입) 화면
+   ============================================================ */
+#authView { max-width: 540px; margin: 0 auto; padding: var(--space-4) var(--space-2) 96px; }
+.auth-hero { text-align: center; margin-bottom: var(--space-3); }
+.auth-hero .mark { font-size: 56px; }
+.auth-hero h1 { color: var(--color-primary-deep); margin-top: var(--space-1); }
+.auth-hero p { color: var(--color-text-secondary); font-size: 18px; margin-top: 6px; }
+
+.role-choice { display: grid; gap: var(--space-2); }
+.role-choice button {
+  min-height: 130px; border: 3px solid #C4CBD2; border-radius: var(--radius-card);
+  background: #fff; text-align: center; padding: var(--space-2);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+}
+.role-choice button .rc-ico { font-size: 44px; }
+.role-choice button .rc-title { font-size: 24px; font-weight: var(--font-weight-extrabold); color: var(--color-text-primary); }
+.role-choice button .rc-desc { font-size: 16px; color: var(--color-text-secondary); }
+.role-choice button.sel { border-color: var(--color-primary-deep); background: rgba(30,122,147,0.08); }
+
+.steps { display: flex; gap: 6px; margin-bottom: var(--space-3); flex-wrap: wrap; }
+.steps .step { flex: 1; min-width: 40px; text-align: center; }
+.steps .step .dot {
+  width: 34px; height: 34px; border-radius: 50%; margin: 0 auto 4px;
+  display: flex; align-items: center; justify-content: center;
+  background: #E1E8EE; color: var(--color-text-secondary); font-weight: var(--font-weight-bold); font-size: 16px;
+}
+.steps .step.done .dot { background: var(--color-risk-safe); color: #fff; }
+.steps .step.cur .dot { background: var(--color-primary-deep); color: #fff; }
+.steps .step .lb { font-size: 13px; color: var(--color-text-secondary); }
+.steps .step.cur .lb { color: var(--color-primary-deep); font-weight: var(--font-weight-bold); }
+
+.pw-row { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 16px; font-weight: var(--font-weight-bold); color: var(--color-text-secondary); }
+.pw-row input[type=checkbox] { width: 24px; height: 24px; min-height: 24px; margin: 0; }
+.auth-links { display: flex; flex-direction: column; gap: var(--space-1); margin-top: var(--space-3); text-align: center; }
+.auth-links button { background: none; border: none; color: var(--color-primary-deep); font-size: 18px; font-weight: var(--font-weight-bold); text-decoration: underline; padding: 10px; }
+.btn-nav-row { display: flex; gap: var(--space-1); margin-top: var(--space-3); }
+.btn-nav-row .btn { flex: 1; }
+
+.hidden { display: none !important; }
+
+footer.app-footer { text-align: center; padding: var(--space-3) var(--space-2) 110px; color: var(--color-text-secondary); font-size: var(--font-size-caption); }
+@media (min-width: 1024px) { footer.app-footer { padding-bottom: var(--space-3); } }
+</style>
+</head>
+<body>
+
+<!-- ============ 인트로 ============ -->
+<div id="intro" aria-hidden="true">
+  <button class="skip-btn" onclick="hideIntro()">건너뛰기 ▸</button>
+  <div class="intro-logo">
+    <span class="mark">🌊🤿</span>
+    <h1>바당 지기</h1>
+    <p>제주 해녀 활동 지원 서비스</p>
+  </div>
+  <div class="wave-layer" aria-hidden="true">
+    <svg viewBox="0 0 1200 200" preserveAspectRatio="none">
+      <path d="M0,80 C150,140 300,20 450,80 C600,140 750,20 900,80 C1050,140 1200,20 1200,80 L1200,200 L0,200 Z" fill="rgba(255,255,255,0.35)"></path>
+      <path d="M0,120 C150,180 300,60 450,120 C600,180 750,60 900,120 C1050,180 1200,60 1200,120 L1200,200 L0,200 Z" fill="rgba(255,255,255,0.25)"></path>
+    </svg>
+  </div>
+</div>
+
+<!-- ============ 헤더 ============ -->
+<header class="app-header">
+  <div class="brand">
+    <span class="mark" aria-hidden="true">🌊</span>
+    <h1>바당 지기<small>제주 해녀 활동 지원</small></h1>
+  </div>
+  <!-- 로그인 후에만 표시되는 사용자 메뉴 -->
+  <div class="user-menu hidden" id="userMenu">
+    <button class="um-btn" id="umBtn" onclick="toggleUserMenu()" aria-haspopup="true" aria-expanded="false">
+      <span aria-hidden="true">👤</span><span id="umName">사용자</span> <span aria-hidden="true">▾</span>
+    </button>
+    <div class="um-list" role="menu">
+      <button onclick="goProfile()" role="menuitem">📝 내 정보</button>
+      <button onclick="doLogout()" role="menuitem">🚪 로그아웃</button>
+      <button class="danger" onclick="goDeleteAccount()" role="menuitem">⊗ 계정 삭제</button>
+    </div>
+  </div>
+</header>
+
+<!-- ============================================================
+     인증 화면 (로그인 전)
+============================================================ -->
+<div id="authView">
+
+  <!-- 랜딩 -->
+  <section id="auth-landing">
+    <div class="auth-hero">
+      <span class="mark" aria-hidden="true">🌊🤿</span>
+      <h1>바당 지기</h1>
+      <p>제주 해녀의 안전한 조업을 돕는 서비스입니다.</p>
+    </div>
+    <button class="btn btn-primary btn-xl btn-block" style="margin-bottom:var(--space-2)" onclick="showAuth('signup')">📝 회원가입</button>
+    <button class="btn btn-outline btn-xl btn-block" onclick="showAuth('login')">🔑 로그인</button>
+    <div class="auth-links">
+      <button onclick="adminEntry()">🏛️ 관리자로 접속</button>
+    </div>
+  </section>
+
+  <!-- 로그인 (2단계) -->
+  <section id="auth-login" class="hidden">
+    <div class="card">
+      <h2 id="loginStepTitle">로그인 · 1/2 전화번호</h2>
+
+      <div id="loginStep-0">
+        <label class="field" for="loginPhone">전화번호를 입력해 주세요
+          <input type="tel" id="loginPhone" autocomplete="tel" placeholder="예) 010-1234-5678" inputmode="numeric">
+        </label>
+        <p class="form-error" id="loginPhoneErr">⛔ 전화번호를 확인해 주세요. 예) 010-1234-5678</p>
+        <div class="btn-nav-row">
+          <button class="btn btn-outline" onclick="showAuth('landing')">이전</button>
+          <button class="btn btn-primary" onclick="loginNext()">다음</button>
+        </div>
+      </div>
+
+      <div id="loginStep-1" class="hidden">
+        <label class="field" for="loginPw">비밀번호를 입력해 주세요
+          <input type="password" id="loginPw" autocomplete="current-password" placeholder="비밀번호">
+        </label>
+        <div class="pw-row"><input type="checkbox" id="loginPwShow" onchange="togglePw('loginPw', this)"><label for="loginPwShow">비밀번호 보이기</label></div>
+        <div class="pw-row"><input type="checkbox" id="autoLogin" checked><label for="autoLogin">30일 동안 자동 로그인 (이 기기에서만)</label></div>
+        <p class="form-error" id="loginPwErr">⛔ 비밀번호가 맞지 않습니다.</p>
+        <div class="btn-nav-row">
+          <button class="btn btn-outline" onclick="loginBack()">이전</button>
+          <button class="btn btn-primary" onclick="doLogin()">🔑 로그인</button>
+        </div>
+        <div class="auth-links">
+          <button onclick="showAuth('find')">비밀번호를 잊어버렸습니다</button>
+        </div>
+      </div>
+    </div>
+    <div class="auth-links">
+      <button onclick="showAuth('signup')">회원이 아니신가요? → 회원가입</button>
+    </div>
+  </section>
+
+  <!-- 회원가입 (단계별) -->
+  <section id="auth-signup" class="hidden">
+    <div class="steps" id="signupSteps"></div>
+    <div class="card">
+
+      <!-- 0 역할 -->
+      <div id="suStep-0">
+        <h2>어떤 회원으로 가입하시나요?</h2>
+        <p class="muted" style="margin-bottom:var(--space-2)">역할을 선택해 주세요.</p>
+        <div class="role-choice">
+          <button id="roleCard-haenyeo" onclick="pickRole('haenyeo')">
+            <span class="rc-ico" aria-hidden="true">🤿</span>
+            <span class="rc-title">해녀</span>
+            <span class="rc-desc">조업 정보, 작업 기록, 활동 매칭을 이용해요</span>
+          </button>
+          <button id="roleCard-consumer" onclick="pickRole('consumer')">
+            <span class="rc-ico" aria-hidden="true">🛒</span>
+            <span class="rc-title">소비자</span>
+            <span class="rc-desc">제주 해산물 시세를 확인해요</span>
+          </button>
+        </div>
+        <div class="btn-nav-row">
+          <button class="btn btn-outline" onclick="showAuth('landing')">이전</button>
+          <button class="btn btn-primary" id="suRoleNext" disabled onclick="suGo(1)">다음</button>
+        </div>
+      </div>
+
+      <!-- 1 이름 -->
+      <div id="suStep-1" class="hidden">
+        <h2>이름을 입력해 주세요</h2>
+        <label class="field" for="suName">실명을 입력해 주세요
+          <input type="text" id="suName" autocomplete="name" placeholder="예) 김해녀">
+        </label>
+        <p class="form-error" id="suNameErr">⛔ 이름을 입력해 주세요.</p>
+        <div class="btn-nav-row">
+          <button class="btn btn-outline" onclick="suGo(0)">이전</button>
+          <button class="btn btn-primary" onclick="suNameNext()">다음</button>
+        </div>
+      </div>
+
+      <!-- 2 전화번호 인증 -->
+      <div id="suStep-2" class="hidden">
+        <h2>전화번호를 입력해 주세요</h2>
+        <label class="field" for="suPhone">전화번호
+          <input type="tel" id="suPhone" autocomplete="tel" placeholder="예) 010-1234-5678" inputmode="numeric">
+        </label>
+        <button class="btn btn-outline btn-block" onclick="sendCode()">📩 인증번호 받기</button>
+        <p class="form-ok hidden" id="codeSentMsg"></p>
+        <label class="field" for="suCode" style="margin-top:var(--space-2)">인증번호 (문자로 받은 6자리)
+          <input type="text" id="suCode" inputmode="numeric" maxlength="6" placeholder="예) 123456">
+        </label>
+        <p class="form-error" id="suPhoneErr">⛔ 전화번호와 인증번호를 확인해 주세요.</p>
+        <div class="btn-nav-row">
+          <button class="btn btn-outline" onclick="suGo(1)">이전</button>
+          <button class="btn btn-primary" onclick="suPhoneNext()">다음</button>
+        </div>
+      </div>
+
+      <!-- 3 비밀번호 -->
+      <div id="suStep-3" class="hidden">
+        <h2>비밀번호를 만들어 주세요</h2>
+        <label class="field" for="suPw">비밀번호 (4자 이상)
+          <input type="password" id="suPw" autocomplete="new-password" placeholder="비밀번호">
+        </label>
+        <label class="field" for="suPw2">비밀번호 다시 입력
+          <input type="password" id="suPw2" autocomplete="new-password" placeholder="비밀번호 확인">
+        </label>
+        <div class="pw-row"><input type="checkbox" id="suPwShow" onchange="togglePw('suPw', this); togglePw('suPw2', this)"><label for="suPwShow">비밀번호 보이기</label></div>
+        <p class="form-error" id="suPwErr">⛔ 비밀번호가 맞지 않거나 너무 짧습니다.</p>
+        <div class="btn-nav-row">
+          <button class="btn btn-outline" onclick="suGo(2)">이전</button>
+          <button class="btn btn-primary" onclick="suPwNext()">다음</button>
+        </div>
+      </div>
+
+      <!-- 4 선택 정보 -->
+      <div id="suStep-4" class="hidden">
+        <h2>추가 정보 (나중에 입력해도 돼요)</h2>
+        <label class="field" for="suBirth">생년월일
+          <input type="date" id="suBirth">
+        </label>
+        <label class="field" for="suEmail">이메일 (선택)
+          <input type="email" id="suEmail" autocomplete="email" placeholder="예) hello@jeju.kr">
+        </label>
+        <label class="field" for="suAddr">집주소 (선택)
+          <input type="text" id="suAddr" autocomplete="street-address" placeholder="예) 제주시 한림읍">
+        </label>
+        <label class="field hidden" id="suCareerWrap" for="suCareer">어업 경력 (년, 선택)
+          <input type="number" id="suCareer" min="0" max="80" placeholder="예) 40">
+        </label>
+        <div class="btn-nav-row">
+          <button class="btn btn-outline" onclick="suGo(3)">이전</button>
+          <button class="btn btn-outline" onclick="finishSignup(true)">나중에 입력</button>
+          <button class="btn btn-primary" onclick="finishSignup(false)">완료</button>
+        </div>
+      </div>
+
+      <!-- 5 완료 -->
+      <div id="suStep-5" class="hidden" style="text-align:center">
+        <div style="font-size:56px" aria-hidden="true">✅</div>
+        <h2>회원가입 완료</h2>
+        <p class="muted" style="margin:var(--space-2) 0">환영합니다! 이제 로그인해 주세요.</p>
+        <button class="btn btn-primary btn-xl btn-block" onclick="showAuth('login')">로그인 화면으로</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 비밀번호 찾기 -->
+  <section id="auth-find" class="hidden">
+    <div class="card">
+      <h2>비밀번호 찾기</h2>
+
+      <!-- 인증 방법 선택 -->
+      <div id="findStep-method">
+        <p class="muted" style="margin-bottom:var(--space-2)">어떤 방법으로 본인 확인을 할까요?</p>
+        <button class="btn btn-outline btn-xl btn-block" style="margin-bottom:var(--space-2)" onclick="findPick('phone')">📱 전화번호로 인증</button>
+        <button class="btn btn-outline btn-xl btn-block" onclick="findPick('email')">📧 이메일로 인증</button>
+        <div class="btn-nav-row">
+          <button class="btn btn-outline" onclick="showAuth('login')">이전</button>
+        </div>
+      </div>
+
+      <!-- 전화번호 인증 -->
+      <div id="findStep-0" class="hidden">
+        <p class="muted" style="margin-bottom:var(--space-2)">가입하신 전화번호로 인증합니다.</p>
+        <label class="field" for="findPhone">전화번호
+          <input type="tel" id="findPhone" placeholder="예) 010-1234-5678" inputmode="numeric">
+        </label>
+        <button class="btn btn-outline btn-block" onclick="findSendCode()">📩 인증번호 받기</button>
+        <p class="form-ok hidden" id="findCodeMsg"></p>
+        <label class="field" for="findCode" style="margin-top:var(--space-2)">인증번호
+          <input type="text" id="findCode" inputmode="numeric" maxlength="6" placeholder="6자리">
+        </label>
+        <p class="form-error" id="findErr">⛔ 전화번호 또는 인증번호를 확인해 주세요.</p>
+        <div class="btn-nav-row">
+          <button class="btn btn-outline" onclick="findShow('method')">이전</button>
+          <button class="btn btn-primary" onclick="findVerify()">확인</button>
+        </div>
+      </div>
+
+      <!-- 이메일 인증 -->
+      <div id="findStep-email" class="hidden">
+        <p class="muted" style="margin-bottom:var(--space-2)">가입할 때 등록한 이메일로 비밀번호 재설정 링크를 보내 드립니다.</p>
+        <label class="field" for="findEmail">이메일
+          <input type="email" id="findEmail" autocomplete="email" placeholder="예) hello@jeju.kr">
+        </label>
+        <button class="btn btn-outline btn-block" onclick="findSendEmailLink()">📧 재설정 링크 보내기</button>
+        <p class="form-error" id="findEmailErr">⛔ 등록된 이메일이 아닙니다. 다시 확인해 주세요.</p>
+        <div class="hidden" id="findEmailLinkBox" style="margin-top:var(--space-2)">
+          <p class="form-ok">📧 재설정 링크를 이메일로 보냈습니다.<br>이 링크는 <b>한 번만</b> 쓸 수 있습니다. (연습용: 아래 버튼이 이메일 링크입니다)</p>
+          <button class="btn btn-primary btn-block" style="margin-top:var(--space-1)" onclick="openEmailLink()">🔗 비밀번호 재설정 링크 열기</button>
+        </div>
+        <div class="btn-nav-row">
+          <button class="btn btn-outline" onclick="findShow('method')">이전</button>
+        </div>
+      </div>
+
+      <div id="findStep-1" class="hidden">
+        <p class="form-ok">✅ 인증되었습니다. 이제 새 비밀번호를 정해 주세요.</p>
+        <label class="field" for="findNewPw" style="margin-top:var(--space-2)">새 비밀번호 (4자 이상)
+          <input type="password" id="findNewPw" placeholder="새 비밀번호">
+        </label>
+        <label class="field" for="findNewPw2">새 비밀번호 다시 입력
+          <input type="password" id="findNewPw2" placeholder="새 비밀번호 확인">
+        </label>
+        <p class="form-error" id="findNewErr">⛔ 비밀번호가 맞지 않거나 너무 짧습니다.</p>
+        <button class="btn btn-primary btn-block" onclick="findReset()">비밀번호 변경 완료</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 관리자 로그인 -->
+  <section id="auth-admin" class="hidden">
+    <div class="card">
+      <h2>🏛️ 관리자 로그인</h2>
+      <p class="muted" style="margin-bottom:var(--space-2)">관리자 비밀번호를 입력해 주세요.</p>
+      <label class="field" for="adminPw">비밀번호<input type="password" id="adminPw" placeholder="관리자 비밀번호"></label>
+      <p class="form-error" id="adminPwError">⛔ 비밀번호가 올바르지 않습니다.</p>
+      <div class="btn-nav-row">
+        <button class="btn btn-outline" onclick="showAuth('landing')">이전</button>
+        <button class="btn btn-primary" onclick="adminLogin()">🔓 관리자 접속</button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- ============================================================
+     앱 본문 (로그인 후)
+============================================================ -->
+<div class="app-body hidden" id="appBody">
+
+<nav class="tabnav hidden" id="haenyeoNav" aria-label="메뉴">
+  <button id="tabBtn-home" class="active" onclick="setTab('home')"><span class="ico">🏠</span>홈</button>
+  <button id="tabBtn-work" onclick="setTab('work')"><span class="ico">⛵</span>조업 지원</button>
+  <button id="tabBtn-record" onclick="setTab('record')"><span class="ico">📒</span>내 기록</button>
+  <button id="tabBtn-market" onclick="setTab('market')"><span class="ico">💰</span>시세·판매</button>
+  <button id="tabBtn-match" onclick="setTab('match')"><span class="ico">🧺</span>비조업일 활동</button>
+</nav>
+
+<main class="content" id="mainContent">
+
+<!-- ================== 홈 ================== -->
+<section id="tab-home">
+  <div class="notice">⚠️ 표시되는 위험도(가능·주의·불가)는 <b>참고용</b>입니다. 실제 조업 여부는 현장을 직접 확인하고 최종 판단해 주세요. <b>안전이 최우선입니다.</b></div>
+
+  <div class="card">
+    <h2>🧭 오늘의 위험도</h2>
+    <label class="field" for="homeSpot">어촌계 선택
+      <select id="homeSpot" onchange="renderHome()"></select>
+    </label>
+    <div class="gauge-wrap">
+      <svg viewBox="0 0 200 110" role="img" aria-label="위험도 표시">
+        <path d="M20 100 A80 80 0 0 1 180 100" fill="none" stroke="#E1E8EE" stroke-width="16" stroke-linecap="round"></path>
+        <path id="gaugeArc" d="M20 100 A80 80 0 0 1 180 100" fill="none" stroke="#1F7A45" stroke-width="16" stroke-linecap="round" stroke-dasharray="251.3" stroke-dashoffset="251.3"></path>
+      </svg>
+      <div class="gauge-label">
+        <div class="lv" id="gaugeIcon">🟢</div>
+        <div class="tx" id="gaugeText">—</div>
+      </div>
+    </div>
+    <div class="grid cols-3" style="margin-top:var(--space-3)">
+      <div class="list-item"><h4>🌊 파고</h4><div class="metric" style="font-size:28px" id="mWave">—</div></div>
+      <div class="list-item"><h4>💨 바람</h4><div class="metric" style="font-size:28px" id="mWind">—</div></div>
+      <div class="list-item"><h4>🔄 물살</h4><div class="metric" style="font-size:28px" id="mCurrent">—</div></div>
+    </div>
+    <p class="muted" id="riskBasis" style="margin-top:var(--space-2)"></p>
+    <div id="homeRedirect"></div>
+  </div>
+
+  <div class="grid cols-2">
+    <div class="card">
+      <h3>📅 이번 주 요약</h3>
+      <div id="homeCalSummary" class="cal-grid"></div>
+      <button class="btn btn-outline btn-sm" style="margin-top:var(--space-2)" onclick="setTab('work'); setWorkSub('cal')">7일 캘린더 전체 보기 ▸</button>
+    </div>
+    <div class="card">
+      <h3>🧺 오늘의 추천 활동</h3>
+      <div id="homeMatchSummary"></div>
+      <button class="btn btn-outline btn-sm" style="margin-top:var(--space-2)" onclick="setTab('match')">전체 활동 보기 ▸</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>🎧 도움이 필요하세요?</h3>
+    <p class="muted">사용하다가 궁금한 점이 있으면 언제든 전화해 주세요. 천천히 알려드립니다.</p>
+    <div class="grid cols-2" style="margin-top:var(--space-2)">
+      <a class="btn btn-primary btn-xl" href="tel:0640000000" style="text-decoration:none">☎ 1:1 전화 상담<br><span style="font-size:16px; font-weight:400">평일 09:00 ~ 18:00</span></a>
+      <button class="btn btn-outline btn-xl" onclick="alert('채팅 문의는 준비 중입니다.\n급하신 내용은 전화로 문의해 주세요.')">💬 채팅 문의</button>
+    </div>
+    <h3 style="margin-top:var(--space-3)">📺 영상으로 배우기 <span class="muted" style="font-size:16px; font-weight:400">(각 30초, 자막 포함)</span></h3>
+    <div class="grid cols-2" style="margin-top:var(--space-1)">
+      <button class="btn btn-outline" onclick="alert('영상은 준비 중입니다.')">▶ 로그인 방법</button>
+      <button class="btn btn-outline" onclick="alert('영상은 준비 중입니다.')">▶ 회원정보 수정</button>
+      <button class="btn btn-outline" onclick="alert('영상은 준비 중입니다.')">▶ 조업 정보 확인</button>
+      <button class="btn btn-outline" onclick="alert('영상은 준비 중입니다.')">▶ 위험도 이해하기</button>
+    </div>
+  </div>
+</section>
+
+<!-- ================== 조업 지원 ================== -->
+<section id="tab-work" class="hidden">
+  <div class="subtabs">
+    <button id="workSub-map" class="active" onclick="setWorkSub('map')">🗺️ 어촌계 지도</button>
+    <button id="workSub-cal" onclick="setWorkSub('cal')">📅 7일 캘린더</button>
+    <button id="workSub-peer" onclick="setWorkSub('peer')">👥 동료 현황</button>
+  </div>
+
+  <!-- 어촌계 지도 -->
+  <div id="workPane-map">
+    <div class="card">
+      <h2>🗺️ 어촌계별 오늘 위험도</h2>
+      <p class="muted">제주 6개 어촌계의 오늘 조업 위험도를 지도에서 확인하세요.</p>
+      <div id="spotMap" style="margin-top:var(--space-2)" aria-label="제주 어촌계 위험도 지도"></div>
+      <div class="map-legend" aria-hidden="true">
+        <span><i style="background:var(--color-risk-safe)"></i>가능</span>
+        <span><i style="background:var(--color-risk-caution)"></i>주의</span>
+        <span><i style="background:var(--color-risk-danger)"></i>불가</span>
+      </div>
+      <p class="muted" style="margin-top:6px">지점을 누르면 자세한 정보가 나옵니다.</p>
+      <div id="spotList" style="margin-top:var(--space-2)"></div>
+    </div>
+  </div>
+
+  <!-- 7일 캘린더 -->
+  <div id="workPane-cal" class="hidden">
+    <div class="card">
+      <h2>📅 앞으로 7일 조업 캘린더</h2>
+      <label class="field" for="calSpot">어촌계 선택
+        <select id="calSpot" onchange="renderCalendar()"></select>
+      </label>
+      <div id="calGrid" class="cal-grid"></div>
+      <p class="muted" style="margin-top:var(--space-2)">⚠️ 위험도는 참고용입니다. 실제 조업 여부는 현장에서 직접 확인해 주세요.</p>
+    </div>
+  </div>
+
+  <!-- 동료 현황 -->
+  <div id="workPane-peer" class="hidden">
+    <div class="card">
+      <h2>👥 어촌계 동료 현황</h2>
+      <label class="field" for="peerSpot">어촌계 선택
+        <select id="peerSpot" onchange="renderPeers()"></select>
+      </label>
+      <div id="peerStatus"></div>
+      <div id="peerContact" style="margin-top:var(--space-2)"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================== 내 기록 ================== -->
+<section id="tab-record" class="hidden">
+  <div class="subtabs">
+    <button id="recSub-input" class="active" onclick="setRecSub('input')">✍️ 작업 기록</button>
+    <button id="recSub-stat" onclick="setRecSub('stat')">📊 생산량 통계</button>
+    <button id="recSub-health" onclick="setRecSub('health')">💚 건강·컨디션</button>
+  </div>
+
+  <div id="recPane-input">
+    <div class="card">
+      <h2>✍️ 작업 기록 입력</h2>
+      <form id="recordForm" onsubmit="return addRecord(event)">
+        <div class="grid cols-2">
+          <label class="field">조업 일자<input type="date" id="recDate" required></label>
+          <label class="field">위치<select id="recLoc"></select></label>
+          <label class="field">채취 품목<select id="recItem"></select></label>
+          <label class="field">수량 (kg)<input type="number" id="recQty" min="0.1" step="0.1" required placeholder="예) 3.5"></label>
+          <label class="field">일한 시간 (시간)<input type="number" id="recHours" min="0.5" step="0.5" required placeholder="예) 4"></label>
+        </div>
+        <p class="form-error" id="recError">⛔ 수량과 시간은 0보다 큰 숫자로 입력해 주세요.</p>
+        <button type="submit" class="btn btn-primary">💾 기록 저장</button>
+      </form>
+    </div>
+    <div class="card">
+      <h3>📋 최근 작업 기록</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>일자</th><th>위치</th><th>품목</th><th>수량(kg)</th><th>시간(h)</th><th></th></tr></thead>
+          <tbody id="recordRows"></tbody>
+        </table>
+      </div>
+      <p class="muted" id="recordEmpty">아직 기록이 없습니다. 위에서 첫 기록을 저장해 보세요.</p>
+    </div>
+  </div>
+
+  <div id="recPane-stat" class="hidden">
+    <div class="card">
+      <h2>📊 기간별 생산량</h2>
+      <div class="subtabs">
+        <button id="statP-week" class="active" onclick="setStatPeriod('week')">주별</button>
+        <button id="statP-month" onclick="setStatPeriod('month')">월별</button>
+        <button id="statP-year" onclick="setStatPeriod('year')">연별</button>
+      </div>
+      <div id="statChart" class="bar-chart" aria-label="생산량 그래프"></div>
+      <p class="muted" id="statEmpty">표시할 기록이 없습니다.</p>
+    </div>
+  </div>
+
+  <div id="recPane-health" class="hidden">
+    <div class="notice">ℹ️ 건강 기능은 <b>진단이 아니라 참고용</b>입니다.</div>
+    <div class="card">
+      <h2>💚 건강 관리</h2>
+      <div class="grid cols-3">
+        <div class="list-item"><h4>🗓️ 최근 30일 조업</h4><div class="metric" style="font-size:30px" id="hFreq">—</div></div>
+        <div class="list-item"><h4>⏱️ 평균 작업 시간</h4><div class="metric" style="font-size:30px" id="hAvg">—</div></div>
+        <div class="list-item"><h4>😊 평균 컨디션</h4><div class="metric" style="font-size:30px" id="hCond">—</div></div>
+      </div>
+      <div id="restAlert"></div>
+      <h3 style="margin-top:var(--space-3)">오늘 컨디션은 어떠세요?</h3>
+      <div class="cond-row" id="condRow">
+        <button onclick="setCondition(1)"><span class="e">😣</span>매우 나쁨</button>
+        <button onclick="setCondition(2)"><span class="e">😕</span>나쁨</button>
+        <button onclick="setCondition(3)"><span class="e">😐</span>보통</button>
+        <button onclick="setCondition(4)"><span class="e">🙂</span>좋음</button>
+        <button onclick="setCondition(5)"><span class="e">😄</span>매우 좋음</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================== 시세·판매 ================== -->
+<section id="tab-market" class="hidden">
+  <div class="card">
+    <h2>💰 판매 방법 비교</h2>
+    <p class="muted">품목과 수량을 고르면, 세 가지 판매 방법을 한눈에 비교해 드립니다.</p>
+    <div class="grid cols-2">
+      <label class="field">품목<select id="priceItem" onchange="renderStrategy()"></select></label>
+      <label class="field">수량 (kg)<input type="number" id="priceQty" min="0.1" step="0.1" value="3" onchange="renderStrategy()"></label>
+    </div>
+    <div id="strategyResult"></div>
+    <p class="muted" style="margin-top:var(--space-2)">👀 어떤 방법이 좋을지는 상황에 따라 다릅니다. 직접 선택하세요.</p>
+  </div>
+
+  <div class="card">
+    <h3>📈 품목별 최근 시세</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>품목</th><th>평균 시세 (kg당)</th><th>변동 범위</th><th>많이 찾는 때</th></tr></thead>
+        <tbody id="priceTable"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ================== 비조업일 활동 ================== -->
+<section id="tab-match" class="hidden">
+  <div class="card">
+    <h2>🧺 오늘의 추천 활동</h2>
+    <p class="muted">내 지역에서 할 수 있는 활동을 시급이 높은 순으로 추천해 드립니다.</p>
+    <label class="field">내 활동 지역
+      <select id="matchRegion" onchange="renderMatch()"></select>
+    </label>
+    <div id="matchTop"></div>
+  </div>
+
+  <div class="card">
+    <h3>📋 전체 활동 목록</h3>
+    <div class="subtabs" id="matchCatTabs">
+      <button class="active" data-cat="all" onclick="setMatchCat('all')">전체</button>
+      <button data-cat="강의" onclick="setMatchCat('강의')">🎓 강의</button>
+      <button data-cat="체험" onclick="setMatchCat('체험')">🤿 체험</button>
+      <button data-cat="일자리" onclick="setMatchCat('일자리')">🧰 일자리</button>
+      <button data-cat="콘텐츠" onclick="setMatchCat('콘텐츠')">🎥 콘텐츠</button>
+      <button data-cat="공공사업" onclick="setMatchCat('공공사업')">🏛️ 공공사업</button>
+    </div>
+    <div id="postingList"></div>
+    <p class="muted" id="postingEmpty">해당하는 활동이 없습니다.</p>
+  </div>
+
+  <div class="card">
+    <h3>🗂️ 내 신청 내역</h3>
+    <div id="myApps"></div>
+    <p class="muted" id="myAppsEmpty">신청 내역이 없습니다.</p>
+  </div>
+</section>
+
+<!-- ================== 내 정보 ================== -->
+<section id="tab-profile" class="hidden">
+  <div class="card" style="max-width:560px; margin:0 auto">
+    <h2>📝 내 정보 수정</h2>
+    <label class="field">닉네임 <span class="muted" style="font-weight:400">(90일마다 1회 변경)</span>
+      <input type="text" id="pfNick" placeholder="닉네임">
+    </label>
+    <p class="muted" id="pfNickInfo" style="margin-bottom:var(--space-2)"></p>
+    <label class="field">실제 이름<input type="text" id="pfName"></label>
+    <label class="field">이메일<input type="email" id="pfEmail" placeholder="선택"></label>
+    <label class="field">생년월일 <span class="muted" style="font-weight:400">🔒 변경 불가</span>
+      <input type="date" id="pfBirth" disabled>
+    </label>
+    <label class="field">집주소<input type="text" id="pfAddr" placeholder="선택"></label>
+    <label class="field hidden" id="pfCareerWrap">어업 경력 (년)<input type="number" id="pfCareer" min="0" max="80"></label>
+    <p class="form-ok hidden" id="pfSaved">✅ 저장되었습니다.</p>
+    <button class="btn btn-primary btn-block" onclick="saveProfileInfo()">💾 저장하기</button>
+
+    <hr style="border:none; border-top:1px solid #E1E8EE; margin:var(--space-3) 0">
+
+    <!-- 비밀번호 변경 -->
+    <h3>비밀번호 변경</h3>
+    <p class="muted" style="margin-bottom:var(--space-1)">안전을 위해 먼저 전화번호 인증이 필요합니다.</p>
+    <button class="btn btn-outline btn-block" onclick="pfSendCode()">📩 내 전화로 인증번호 받기</button>
+    <p class="form-ok hidden" id="pfCodeMsg"></p>
+    <label class="field">인증번호 (문자로 받은 6자리)<input type="text" id="pfCode" inputmode="numeric" maxlength="6" placeholder="예) 123456"></label>
+    <label class="field">현재 비밀번호<input type="password" id="pfCurPw"></label>
+    <label class="field">새 비밀번호 (4자 이상)<input type="password" id="pfNewPw"></label>
+    <label class="field">새 비밀번호 확인<input type="password" id="pfNewPw2"></label>
+    <p class="form-error" id="pfPwErr">⛔ 입력값을 확인해 주세요.</p>
+    <p class="form-ok hidden" id="pfPwOk">✅ 비밀번호가 변경되었습니다.</p>
+    <button class="btn btn-outline btn-block" onclick="changePassword()">🔒 비밀번호 변경하기</button>
+
+    <hr style="border:none; border-top:1px solid #E1E8EE; margin:var(--space-3) 0">
+
+    <!-- 회원 탈퇴 -->
+    <h3 style="color:var(--color-risk-danger)">회원 탈퇴</h3>
+    <div class="notice red">⚠️ 탈퇴하면 모든 기록이 삭제되며 되돌릴 수 없습니다.</div>
+    <label class="field">비밀번호 확인<input type="password" id="pfDelPw"></label>
+    <label class="field">확인을 위해 "이해했습니다"를 입력하세요<input type="text" id="pfDelConfirm" placeholder="이해했습니다"></label>
+    <p class="form-error" id="pfDelErr">⛔ 비밀번호 또는 확인 문구가 맞지 않습니다.</p>
+    <button class="btn btn-danger btn-block" onclick="deleteAccount()">회원 탈퇴하기</button>
+  </div>
+</section>
+
+<!-- ================== 소비자 홈 ================== -->
+<section id="tab-consumer" class="hidden">
+  <div class="card">
+    <h2>🛒 제주 해산물 시세</h2>
+    <p class="muted">제주 해녀가 채취하는 해산물의 최근 시세입니다.</p>
+    <div class="table-wrap" style="margin-top:var(--space-2)">
+      <table>
+        <thead><tr><th>품목</th><th>평균 시세 (kg당)</th><th>변동 범위</th><th>많이 찾는 때</th></tr></thead>
+        <tbody id="priceTableC"></tbody>
+      </table>
+    </div>
+  </div>
+  <div class="notice blue">🐚 직거래 구매 기능은 준비 중입니다. 곧 신선한 제주 해산물을 직접 만나보실 수 있습니다.</div>
+</section>
+
+<!-- ================== 관리자 ================== -->
+<section id="tab-admin" class="hidden">
+  <div class="card">
+    <h2>📝 활동 공고 등록</h2>
+    <form id="postingForm" onsubmit="return addPosting(event)">
+      <div class="grid cols-2">
+        <label class="field">종류
+          <select id="postCat">
+            <option>강의</option><option>체험</option><option>일자리</option><option>콘텐츠</option><option>공공사업</option>
+          </select>
+        </label>
+        <label class="field">제목<input type="text" id="postTitle" required placeholder="예) 초등학교 해녀 강의 (2시간)"></label>
+        <label class="field">지역<select id="postRegion"></select></label>
+        <label class="field">일자<input type="date" id="postDate" required></label>
+        <label class="field">시급 (원)<input type="number" id="postWage" min="0" step="1000" required placeholder="예) 25000"></label>
+        <label class="field">주관 기관<input type="text" id="postOrg" placeholder="예) 제주도청"></label>
+      </div>
+      <p class="form-error" id="postError">⛔ 제목·일자·시급을 확인해 주세요.</p>
+      <button type="submit" class="btn btn-primary">➕ 공고 등록</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <h3>📢 등록된 공고 관리</h3>
+    <div id="adminPostings"></div>
+  </div>
+
+  <div class="card">
+    <h3>🗂️ 참가 신청 관리</h3>
+    <div id="adminApps"></div>
+    <p class="muted" id="adminAppsEmpty">접수된 신청이 없습니다.</p>
+  </div>
+</section>
+
+</main>
+</div>
+
+<footer class="app-footer">
+  바당 지기 · 제주 해녀 활동 지원 서비스<br>
+  위험도 정보는 참고용이며, 실제 조업 여부는 반드시 현장에서 확인하고 판단하세요.
+</footer>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+'use strict';
+
+/* ---------- 저장 헬퍼 ---------- */
+const store = {
+  load(key, def) {
+    try { const v = localStorage.getItem('reblue_' + key); return v === null ? def : JSON.parse(v); }
+    catch (e) { return def; }
+  },
+  save(key, val) {
+    try { localStorage.setItem('reblue_' + key, JSON.stringify(val)); }
+    catch (e) { alert('저장 공간이 부족합니다.'); }
+  },
+  remove(key) { try { localStorage.removeItem('reblue_' + key); } catch (e) {} }
+};
+
+const todayStr = () => new Date().toISOString().slice(0, 10);
+const fmtWon = n => Number(n).toLocaleString('ko-KR') + '원';
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const normPhone = p => (p || '').replace(/[^0-9]/g, '');
+
+/* ============================================================
+   어촌계 데이터 (제주 실제 운영 어촌계 6곳)
+   days: 오늘부터 7일 [파고 m, 바람 m/s, 물살 노트, 수온편차 ℃]
+   ============================================================ */
+const SPOTS = [
+  { name: '귀덕1리 어촌계', region: '한림읍', area: '제주시 한림읍 귀덕리', tel: '064-000-0001', latlng: [33.4240, 126.2450],
+    days: [[0.4,3.5,0.4,0.5],[0.6,5,0.6,0.5],[0.9,6,0.8,0.5],[1.2,7.5,1.1,0.5],[0.7,5.5,0.7,0.5],[0.5,4.2,0.5,0.5],[0.6,4.8,0.6,0.5]] },
+  { name: '하도 어촌계', region: '구좌읍', area: '제주시 구좌읍 하도리', tel: '064-000-0002', latlng: [33.5185, 126.8800],
+    days: [[0.8,6,0.8,0.5],[1.1,7.2,1.1,0.5],[1.4,8.5,1.3,0.5],[1.7,9.5,1.6,0.5],[1.0,7,1.0,0.5],[0.7,5.5,0.7,0.5],[0.6,5,0.6,0.5]] },
+  { name: '법환 어촌계', region: '서귀포시 법환동', area: '서귀포시 법환동', tel: '064-000-0003', latlng: [33.2380, 126.5130],
+    days: [[0.9,6.5,0.9,0.5],[1.3,8,1.3,1],[0.6,4.8,0.6,0.5],[1.6,9.2,1.6,1],[2.0,10.5,1.8,1],[1.1,7.4,1.1,0.5],[0.8,6,0.8,0.5]] },
+  { name: '성산 어촌계', region: '성산읍', area: '서귀포시 성산읍', tel: '064-000-0004', latlng: [33.4740, 126.9170],
+    days: [[2.6,11,1.9,1],[2.1,10,1.7,1],[1.4,8.5,1.3,0.5],[0.9,6.5,0.9,0.5],[0.6,5,0.6,0.5],[1.7,9.8,1.6,1],[2.4,12,2.0,1]] },
+  { name: '하모 어촌계', region: '대정읍', area: '서귀포시 대정읍 하모리', tel: '064-000-0005', latlng: [33.2140, 126.2510],
+    days: [[1.2,7.8,1.2,0.5],[1.5,9,1.4,0.5],[2.2,11,1.9,1],[1.0,7,1.0,0.5],[0.7,5.5,0.7,0.5],[0.5,4.5,0.6,0.5],[0.9,6.5,0.9,0.5]] },
+  { name: '추자신양 어촌계', region: '추자면', area: '제주시 추자면 신양리', tel: '064-000-0006', latlng: [33.9560, 126.3230],
+    days: [[1.8,10,1.7,1],[2.4,12,2.0,2],[2.0,11,1.8,1],[1.5,9,1.5,1],[1.2,8,1.2,0.5],[1.6,9.5,1.5,1],[2.2,11.5,1.9,1]] }
+];
+
+const REGIONS = ['한림읍','구좌읍','서귀포시 법환동','성산읍','대정읍','추자면','조천읍','애월읍','제주시 도두동'];
+
+/* ---------- 어촌계 동료 현황 (마을 단위 집계) ---------- */
+const PEER_STATUS = {
+  '귀덕1리 어촌계': { active: 8, soon: 3, rest: 5, unable: 4 },
+  '하도 어촌계':   { active: 6, soon: 2, rest: 4, unable: 3 },
+  '법환 어촌계':   { active: 5, soon: 1, rest: 6, unable: 2 },
+  '성산 어촌계':   { active: 2, soon: 0, rest: 3, unable: 9 },
+  '하모 어촌계':   { active: 4, soon: 2, rest: 5, unable: 5 },
+  '추자신양 어촌계': { active: 1, soon: 0, rest: 4, unable: 10 }
+};
+
+/* ---------- 위험도 등급 ---------- */
+const LEVELS = [
+  { name: '매우 낮음', icon: '🟢', cls: 'safe', color: 'var(--color-risk-safe)' },
+  { name: '낮음',     icon: '🟢', cls: 'safe', color: 'var(--color-risk-safe)' },
+  { name: '보통',     icon: '🟡', cls: 'caution', color: 'var(--color-risk-caution)' },
+  { name: '높음',     icon: '🔴', cls: 'danger', color: 'var(--color-risk-danger)' },
+  { name: '매우 높음', icon: '🔴', cls: 'danger', color: 'var(--color-risk-danger)' }
+];
+function gradeIdx(value, thresholds) {
+  for (let i = 0; i < thresholds.length; i++) { if (value < thresholds[i]) return i; }
+  return 4;
+}
+function calcRisk(wave, wind, current, tempDev) {
+  const gWave = gradeIdx(wave, [0.5, 1.0, 1.5, 2.5]);
+  const gWind = gradeIdx(wind, [4, 7, 9, 12]);
+  const gCur  = gradeIdx(current, [0.5, 1, 1.5, 2]);
+  let idx = Math.max(gWave, gWind, gCur);
+  let adjusted = false;
+  if (Math.abs(tempDev) >= 3) { idx = Math.min(4, idx + 1); adjusted = true; }
+  return { idx, gWave, gWind, gCur, adjusted };
+}
+function calStatus(idx) {
+  if (idx <= 1) return { cls: 'st-safe', icon: '✅', text: '가능' };
+  if (idx === 2) return { cls: 'st-caution', icon: '⚠️', text: '주의' };
+  return { cls: 'st-danger', icon: '⛔', text: '불가' };
+}
+function weatherOf(wave, wind) {
+  if (wind >= 9) return '🌬️ 흐리고 바람 강함';
+  if (wave >= 1.2 || wind >= 6.5) return '☁️ 구름 많음';
+  return '☀️ 맑음';
+}
+
+/* ---------- 물때 ---------- */
+function tideOf(dayOffset) {
+  const shift = dayOffset * 50;
+  const t = (baseMin) => {
+    const m = (baseMin + shift) % (24 * 60);
+    return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+  };
+  return { low: t(4 * 60 + 30) + ' / ' + t(16 * 60 + 50), high: t(10 * 60 + 40) + ' / ' + t(23 * 60) };
+}
+
+/* ---------- 시세 데이터 ---------- */
+const PRICE_DATA = [
+  { item: '전복', avg: 45000, range: '40,000~52,000원', peak: '주말·명절 전', peakTip: '주말이나 명절 전에 잘 팔립니다.', emoji: '🦪' },
+  { item: '소라', avg: 12000, range: '9,000~15,000원', peak: '여름 관광철', peakTip: '여름 관광철(6~8월)에 수요가 늘어납니다.', emoji: '🐚' },
+  { item: '미역(자연산)', avg: 8000, range: '6,000~10,000원', peak: '3~5월', peakTip: '봄철(3~5월)에 잘 팔립니다.', emoji: '🌿' },
+  { item: '성게', avg: 60000, range: '50,000~75,000원', peak: '봄철(4~6월)', peakTip: '봄철(4~6월)에 수요가 많습니다.', emoji: '🦔' },
+  { item: '문어', avg: 25000, range: '20,000~30,000원', peak: '연중', peakTip: '연중 꾸준히 팔립니다.', emoji: '🐙' }
+];
+const priceOf = name => PRICE_DATA.find(p => p.item === name);
+
+/* ---------- 활동 공고 시드 (시급 기준) ---------- */
+function seedDate(offset) { const d = new Date(); d.setDate(d.getDate() + offset); return d.toISOString().slice(0, 10); }
+const SEED_POSTINGS = [
+  { id: 'p1', cat: '강의', title: '초등학교 해녀 진로교육 강의 (2시간)', region: '성산읍', date: seedDate(0), wage: 30000, org: '제주도교육청', open: true },
+  { id: 'p2', cat: '체험', title: '해녀 문화 체험 진행 (성산 일출봉 인근)', region: '성산읍', date: seedDate(0), wage: 22000, org: '성산 어촌계', open: true },
+  { id: 'p3', cat: '콘텐츠', title: '지역 수산물 라이브 판매 출연', region: '제주시 도두동', date: seedDate(0), wage: 25000, org: '제주 로컬푸드 협동조합', open: true },
+  { id: 'p4', cat: '일자리', title: '수산물 손질·포장 (하도 위판장)', region: '구좌읍', date: seedDate(1), wage: 15000, org: '하도 어촌계', open: true },
+  { id: 'p5', cat: '공공사업', title: '해양 쓰레기 수거 및 해안 모니터링', region: '한림읍', date: seedDate(1), wage: 18000, org: '제주도청 해양수산국', open: true },
+  { id: 'p6', cat: '강의', title: '외국인 관광객 대상 해녀 문화 특강', region: '서귀포시 법환동', date: seedDate(2), wage: 35000, org: '제주관광공사', open: true },
+  { id: 'p7', cat: '체험', title: '해안 생태 해설 · 바다 산책 가이드', region: '조천읍', date: seedDate(2), wage: 20000, org: '조천읍사무소', open: true },
+  { id: 'p8', cat: '콘텐츠', title: '해녀 다큐멘터리 인터뷰 출연', region: '대정읍', date: seedDate(3), wage: 28000, org: '제주영상문화산업진흥원', open: true },
+  { id: 'p9', cat: '공공사업', title: '연안 생태 조사 보조 (성게 개체수 조사)', region: '구좌읍', date: seedDate(3), wage: 19000, org: '국립수산과학원 제주센터', open: true },
+  { id: 'p10', cat: '일자리', title: '마을 축제 로컬푸드 판매 부스 운영', region: '애월읍', date: seedDate(4), wage: 16000, org: '애월읍 마을회', open: true }
+];
+
+/* ---------- 상태 ---------- */
+let state = {
+  tab: 'home', workSub: 'map', recSub: 'input', mkSub: 'sell',
+  statPeriod: 'week', matchCat: 'all'
+};
+const CAT_META = {
+  '강의': { cls: 'badge-lecture', ico: '🎓' },
+  '체험': { cls: 'badge-tour', ico: '🤿' },
+  '일자리': { cls: 'badge-job', ico: '🧰' },
+  '콘텐츠': { cls: 'badge-content', ico: '🎥' },
+  '공공사업': { cls: 'badge-public', ico: '🏛️' }
+};
+
+/* ============================================================
+   인증 (회원가입 / 로그인) — 프로토타입: 정보는 이 기기에 저장
+   실제 서비스에서는 서버 암호화 저장·문자 인증이 필요합니다.
+   ============================================================ */
+function getUsers() { return store.load('users', []); }
+function saveUsers(u) { store.save('users', u); }
+function findUserByPhone(phone) { const p = normPhone(phone); return getUsers().find(u => normPhone(u.phone) === p); }
+
+let currentUser = null;      // 로그인한 사용자 (관리자면 {role:'admin'})
+let signupData = {};         // 회원가입 진행 중 임시 데이터
+let signupStep = 0;
+let pendingCode = null;      // 문자 인증 목업 코드
+let findCode = null;
+let findPhoneVerified = null;
+
+function showAuth(view) {
+  document.getElementById('appBody').classList.add('hidden');
+  document.getElementById('authView').classList.remove('hidden');
+  document.getElementById('userMenu').classList.add('hidden');
+  ['landing','login','signup','find','admin'].forEach(v =>
+    document.getElementById('auth-' + v).classList.toggle('hidden', v !== view));
+  if (view === 'login') resetLogin();
+  if (view === 'signup') startSignup();
+  if (view === 'find') resetFind();
+  if (view === 'admin') { document.getElementById('adminPw').value = ''; document.getElementById('adminPwError').classList.remove('show'); }
+  window.scrollTo({ top: 0 });
+}
+
+/* ----- 로그인 ----- */
+function resetLogin() {
+  loginShowStep(0);
+  document.getElementById('loginPhone').value = '';
+  document.getElementById('loginPw').value = '';
+  document.getElementById('loginPhoneErr').classList.remove('show');
+  document.getElementById('loginPwErr').classList.remove('show');
+}
+function loginShowStep(n) {
+  document.getElementById('loginStep-0').classList.toggle('hidden', n !== 0);
+  document.getElementById('loginStep-1').classList.toggle('hidden', n !== 1);
+  document.getElementById('loginStepTitle').textContent = n === 0 ? '로그인 · 1/2 전화번호' : '로그인 · 2/2 비밀번호';
+}
+let loginPhoneCache = '';
+function loginNext() {
+  const phone = document.getElementById('loginPhone').value;
+  if (normPhone(phone).length < 10) { document.getElementById('loginPhoneErr').classList.add('show'); return; }
+  document.getElementById('loginPhoneErr').classList.remove('show');
+  loginPhoneCache = phone;
+  loginShowStep(1);
+}
+function loginBack() { loginShowStep(0); }
+function doLogin() {
+  const user = findUserByPhone(loginPhoneCache);
+  const pw = document.getElementById('loginPw').value;
+  if (!user || user.pw !== pw) { document.getElementById('loginPwErr').classList.add('show'); return; }
+  document.getElementById('loginPwErr').classList.remove('show');
+  const remember = document.getElementById('autoLogin').checked;
+  loginUser(user, remember);
+}
+function loginUser(user, remember) {
+  currentUser = user;
+  // 자동 로그인 체크 시 이 기기에 세션 유지
+  if (remember) store.save('session', { userId: user.id }); else store.remove('session');
+  enterApp();
+}
+
+/* ----- 회원가입 ----- */
+const SIGNUP_STEP_LABELS = ['역할','이름','전화','비번','정보','완료'];
+function startSignup() {
+  signupData = {}; signupStep = 0; pendingCode = null;
+  ['suName','suPhone','suCode','suPw','suPw2','suBirth','suEmail','suAddr','suCareer'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+  document.getElementById('codeSentMsg').classList.add('hidden');
+  document.getElementById('roleCard-haenyeo').classList.remove('sel');
+  document.getElementById('roleCard-consumer').classList.remove('sel');
+  document.getElementById('suRoleNext').disabled = true;
+  suGo(0);
+}
+function renderSteps() {
+  document.getElementById('signupSteps').innerHTML = SIGNUP_STEP_LABELS.map((lb, i) => {
+    const cls = i < signupStep ? 'done' : (i === signupStep ? 'cur' : '');
+    return '<div class="step ' + cls + '"><div class="dot">' + (i < signupStep ? '✓' : (i + 1)) + '</div><div class="lb">' + lb + '</div></div>';
+  }).join('');
+}
+function suGo(n) {
+  signupStep = n;
+  for (let i = 0; i <= 5; i++) document.getElementById('suStep-' + i).classList.toggle('hidden', i !== n);
+  renderSteps();
+  window.scrollTo({ top: 0 });
+}
+function pickRole(role) {
+  signupData.role = role;
+  document.getElementById('roleCard-haenyeo').classList.toggle('sel', role === 'haenyeo');
+  document.getElementById('roleCard-consumer').classList.toggle('sel', role === 'consumer');
+  document.getElementById('suRoleNext').disabled = false;
+  document.getElementById('suCareerWrap').classList.toggle('hidden', role !== 'haenyeo');
+}
+function suNameNext() {
+  const name = document.getElementById('suName').value.trim();
+  if (!name) { document.getElementById('suNameErr').classList.add('show'); return; }
+  document.getElementById('suNameErr').classList.remove('show');
+  signupData.name = name;
+  suGo(2);
+}
+function sendCode() {
+  const phone = document.getElementById('suPhone').value;
+  if (normPhone(phone).length < 10) { document.getElementById('suPhoneErr').textContent = '⛔ 전화번호를 확인해 주세요. 예) 010-1234-5678'; document.getElementById('suPhoneErr').classList.add('show'); return; }
+  if (findUserByPhone(phone)) { document.getElementById('suPhoneErr').textContent = '⛔ 이미 가입된 전화번호입니다.'; document.getElementById('suPhoneErr').classList.add('show'); return; }
+  document.getElementById('suPhoneErr').classList.remove('show');
+  pendingCode = String(Math.floor(100000 + Math.random() * 900000));
+  const msg = document.getElementById('codeSentMsg');
+  msg.textContent = '📩 인증번호를 보냈습니다. (연습용 번호: ' + pendingCode + ')';
+  msg.classList.remove('hidden');
+}
+function suPhoneNext() {
+  const phone = document.getElementById('suPhone').value;
+  const code = document.getElementById('suCode').value.trim();
+  const err = document.getElementById('suPhoneErr');
+  if (normPhone(phone).length < 10) { err.textContent = '⛔ 전화번호를 확인해 주세요.'; err.classList.add('show'); return; }
+  if (!pendingCode) { err.textContent = '⛔ 먼저 인증번호를 받아 주세요.'; err.classList.add('show'); return; }
+  if (code !== pendingCode) { err.textContent = '⛔ 인증번호가 맞지 않습니다.'; err.classList.add('show'); return; }
+  err.classList.remove('show');
+  signupData.phone = phone;
+  suGo(3);
+}
+function suPwNext() {
+  const pw = document.getElementById('suPw').value;
+  const pw2 = document.getElementById('suPw2').value;
+  if (pw.length < 4 || pw !== pw2) { document.getElementById('suPwErr').classList.add('show'); return; }
+  document.getElementById('suPwErr').classList.remove('show');
+  signupData.pw = pw;
+  suGo(4);
+}
+function finishSignup(later) {
+  if (!later) {
+    signupData.birth = document.getElementById('suBirth').value;
+    signupData.email = document.getElementById('suEmail').value.trim();
+    signupData.address = document.getElementById('suAddr').value.trim();
+    if (signupData.role === 'haenyeo') signupData.career = document.getElementById('suCareer').value;
+  }
+  const users = getUsers();
+  users.push({
+    id: uid(), role: signupData.role, name: signupData.name, phone: signupData.phone, pw: signupData.pw,
+    nickname: signupData.name, nickChangedAt: null,
+    birth: signupData.birth || '', email: signupData.email || '', address: signupData.address || '',
+    career: signupData.career || '', joinedAt: todayStr()
+  });
+  saveUsers(users);
+  suGo(5);
+}
+
+/* ----- 비밀번호 찾기 ----- */
+let findEmailUser = null;    // 이메일 인증으로 찾은 사용자
+let emailLinkUsed = false;   // 재설정 링크는 1회용
+
+function findShow(step) {
+  ['method','0','email','1'].forEach(s =>
+    document.getElementById('findStep-' + s).classList.toggle('hidden', s !== step));
+}
+function findPick(method) { findShow(method === 'phone' ? '0' : 'email'); }
+function resetFind() {
+  findShow('method');
+  ['findPhone','findCode','findEmail','findNewPw','findNewPw2'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('findCodeMsg').classList.add('hidden');
+  document.getElementById('findEmailLinkBox').classList.add('hidden');
+  document.getElementById('findErr').classList.remove('show');
+  document.getElementById('findEmailErr').classList.remove('show');
+  document.getElementById('findNewErr').classList.remove('show');
+  findCode = null; findPhoneVerified = null; findEmailUser = null; emailLinkUsed = false;
+}
+function findSendEmailLink() {
+  const email = document.getElementById('findEmail').value.trim();
+  const err = document.getElementById('findEmailErr');
+  const user = email ? getUsers().find(u => u.email && u.email.toLowerCase() === email.toLowerCase()) : null;
+  if (!user) { err.classList.add('show'); document.getElementById('findEmailLinkBox').classList.add('hidden'); return; }
+  err.classList.remove('show');
+  findEmailUser = user;
+  emailLinkUsed = false;
+  document.getElementById('findEmailLinkBox').classList.remove('hidden');
+}
+function openEmailLink() {
+  if (emailLinkUsed || !findEmailUser) {
+    alert('이 링크는 이미 사용되었습니다.\n필요하면 재설정 링크를 다시 받아 주세요.');
+    return;
+  }
+  emailLinkUsed = true;
+  findPhoneVerified = findEmailUser.phone;
+  findShow('1');
+}
+function findSendCode() {
+  const phone = document.getElementById('findPhone').value;
+  const user = findUserByPhone(phone);
+  if (!user) { document.getElementById('findErr').textContent = '⛔ 가입되지 않은 전화번호입니다.'; document.getElementById('findErr').classList.add('show'); return; }
+  document.getElementById('findErr').classList.remove('show');
+  findCode = String(Math.floor(100000 + Math.random() * 900000));
+  const msg = document.getElementById('findCodeMsg');
+  msg.textContent = '📩 인증번호를 보냈습니다. (연습용 번호: ' + findCode + ')';
+  msg.classList.remove('hidden');
+}
+function findVerify() {
+  const phone = document.getElementById('findPhone').value;
+  const code = document.getElementById('findCode').value.trim();
+  if (!findCode || code !== findCode) { document.getElementById('findErr').textContent = '⛔ 인증번호가 맞지 않습니다.'; document.getElementById('findErr').classList.add('show'); return; }
+  document.getElementById('findErr').classList.remove('show');
+  findPhoneVerified = phone;
+  findShow('1');
+}
+function findReset() {
+  const pw = document.getElementById('findNewPw').value;
+  const pw2 = document.getElementById('findNewPw2').value;
+  if (pw.length < 4 || pw !== pw2) { document.getElementById('findNewErr').classList.add('show'); return; }
+  const users = getUsers();
+  const u = users.find(x => normPhone(x.phone) === normPhone(findPhoneVerified));
+  if (u) { u.pw = pw; saveUsers(users); }
+  alert('비밀번호가 변경되었습니다. 새 비밀번호로 로그인해 주세요.');
+  showAuth('login');
+}
+
+function togglePw(id, cb) { document.getElementById(id).type = cb.checked ? 'text' : 'password'; }
+
+/* ----- 관리자 ----- */
+function adminEntry() { showAuth('admin'); }
+function adminLogin() {
+  const ok = document.getElementById('adminPw').value === '1234';
+  document.getElementById('adminPwError').classList.toggle('show', !ok);
+  if (!ok) return;
+  currentUser = { role: 'admin', name: '관리자' };
+  store.remove('session'); // 관리자 세션은 유지하지 않음
+  enterApp();
+}
+
+/* ----- 로그아웃 / 탈퇴 진입 ----- */
+function doLogout() {
+  currentUser = null;
+  store.remove('session');
+  closeUserMenu();
+  showAuth('landing');
+}
+function goDeleteAccount() { closeUserMenu(); goProfile(); document.getElementById('pfDelPw').scrollIntoView({ behavior: 'smooth' }); }
+
+/* ============================================================
+   앱 진입 / 헤더 사용자 메뉴
+   ============================================================ */
+function enterApp() {
+  document.getElementById('authView').classList.add('hidden');
+  document.getElementById('appBody').classList.remove('hidden');
+  const um = document.getElementById('userMenu');
+  um.classList.remove('hidden');
+  document.getElementById('umName').textContent = currentUser.nickname || currentUser.name || '사용자';
+
+  const role = currentUser.role;
+  const showDelete = role !== 'admin';
+  document.querySelector('#userMenu .um-list button.danger').style.display = showDelete ? '' : 'none';
+  document.querySelector('#userMenu .um-list button[onclick="goProfile()"]').style.display = role === 'admin' ? 'none' : '';
+
+  if (role === 'haenyeo') {
+    document.getElementById('haenyeoNav').classList.remove('hidden');
+    setTab('home');
+  } else if (role === 'consumer') {
+    document.getElementById('haenyeoNav').classList.add('hidden');
+    showOnly('tab-consumer');
+    renderConsumer();
+  } else { // admin
+    document.getElementById('haenyeoNav').classList.add('hidden');
+    showOnly('tab-admin');
+    renderAdmin();
+  }
+  window.scrollTo({ top: 0 });
+}
+function toggleUserMenu() {
+  const m = document.getElementById('userMenu');
+  const open = m.classList.toggle('open');
+  document.getElementById('umBtn').setAttribute('aria-expanded', open);
+}
+function closeUserMenu() { document.getElementById('userMenu').classList.remove('open'); document.getElementById('umBtn').setAttribute('aria-expanded', 'false'); }
+document.addEventListener('click', e => { if (!e.target.closest('#userMenu')) closeUserMenu(); });
+
+/* ============================================================
+   탭 전환
+   ============================================================ */
+function showOnly(id) {
+  ['tab-home','tab-work','tab-record','tab-market','tab-match','tab-profile','tab-consumer','tab-admin']
+    .forEach(t => document.getElementById(t).classList.toggle('hidden', t !== id));
+}
+function setTab(tab) {
+  state.tab = tab;
+  ['home','work','record','market','match'].forEach(t => {
+    const b = document.getElementById('tabBtn-' + t);
+    if (b) b.classList.toggle('active', t === tab);
+  });
+  showOnly('tab-' + tab);
+  const main = document.getElementById('mainContent');
+  main.style.animation = 'none'; void main.offsetWidth; main.style.animation = '';
+  if (tab === 'home') renderHome();
+  if (tab === 'work') { renderSpotList(); renderCalendar(); renderPeers(); if (state.workSub === 'map') ensureSpotMap(); }
+  if (tab === 'record') { renderRecords(); renderStats(); renderHealth(); }
+  if (tab === 'market') { renderStrategy(); }
+  if (tab === 'match') renderMatch();
+  window.scrollTo({ top: 0 });
+}
+function goProfile() { closeUserMenu(); showOnly('tab-profile'); ['home','work','record','market','match'].forEach(t => { const b = document.getElementById('tabBtn-' + t); if (b) b.classList.remove('active'); }); renderProfile(); window.scrollTo({ top: 0 }); }
+
+function subSwitch(prefix, keys, active) {
+  keys.forEach(k => {
+    document.getElementById(prefix + 'Sub-' + k).classList.toggle('active', k === active);
+    document.getElementById(prefix + 'Pane-' + k).classList.toggle('hidden', k !== active);
+  });
+}
+function setWorkSub(k) { state.workSub = k; subSwitch('work', ['map','cal','peer'], k); if (k === 'map') ensureSpotMap(); }
+function setRecSub(k) { state.recSub = k; subSwitch('rec', ['input','stat','health'], k); if (k === 'stat') renderStats(); if (k === 'health') renderHealth(); }
+
+/* ============================================================
+   홈 대시보드
+   ============================================================ */
+function renderHome() {
+  const spotIdx = Number(document.getElementById('homeSpot').value || 0);
+  const spot = SPOTS[spotIdx];
+  const [wave, wind, cur, tdev] = spot.days[0];
+  const r = calcRisk(wave, wind, cur, tdev);
+  const lv = LEVELS[r.idx];
+
+  document.getElementById('mWave').textContent = wave.toFixed(1) + ' m';
+  document.getElementById('mWind').textContent = wind.toFixed(1) + ' m/s';
+  document.getElementById('mCurrent').textContent = cur.toFixed(1) + ' kn';
+
+  const arc = document.getElementById('gaugeArc');
+  const full = 251.3;
+  const ratio = (r.idx + 1) / 5;
+  arc.style.stroke = lv.color;
+  arc.style.transition = 'stroke-dashoffset 0.9s ease';
+  arc.style.strokeDashoffset = full;
+  requestAnimationFrame(() => { requestAnimationFrame(() => { arc.style.strokeDashoffset = String(full * (1 - ratio)); }); });
+
+  document.getElementById('gaugeIcon').textContent = lv.icon;
+  const st = calStatus(r.idx);
+  document.getElementById('gaugeText').textContent = st.icon + ' 조업 ' + st.text + ' (' + lv.name + ')';
+  document.getElementById('gaugeText').style.color = lv.color;
+
+  let basis = '파고 ' + wave.toFixed(1) + 'm, 바람 ' + wind.toFixed(1) + 'm/s, 물살 ' + cur.toFixed(1) + '노트를 함께 살펴 가장 위험한 값을 기준으로 안내합니다.';
+  if (r.adjusted) basis += ' 수온이 평소와 많이 달라 한 단계 높였습니다.';
+  document.getElementById('riskBasis').textContent = basis;
+
+  const redirect = document.getElementById('homeRedirect');
+  if (r.idx >= 3) {
+    redirect.innerHTML = '<div class="notice red" style="margin-top:var(--space-2)">⛔ 오늘은 <b>조업을 권하지 않습니다.</b> 대신 할 수 있는 활동을 추천해 드릴게요.'
+      + ' <button class="btn btn-accent btn-sm" onclick="setTab(\'match\')" style="margin-left:8px">🧺 추천 활동 보기</button></div>';
+  } else if (r.idx === 2) {
+    redirect.innerHTML = '<div class="notice" style="margin-top:var(--space-2)">⚠️ 오늘은 <b>주의</b>가 필요합니다. 무리하지 말고 동료와 함께 작업하세요.</div>';
+  } else {
+    redirect.innerHTML = '<div class="notice safe" style="margin-top:var(--space-2)">✅ 오늘은 조업하기 좋은 날입니다. 안전 수칙을 지켜 작업하세요.</div>';
+  }
+
+  renderHomeCalSummary(spot);
+  renderHomeMatchSummary(r.idx);
+}
+function renderHomeCalSummary(spot) {
+  const wrap = document.getElementById('homeCalSummary');
+  wrap.innerHTML = '';
+  const dayNames = ['일','월','화','수','목','금','토'];
+  for (let i = 0; i < 3; i++) {
+    const d = new Date(); d.setDate(d.getDate() + i);
+    const [wave, wind, cur, tdev] = spot.days[i];
+    const st = calStatus(calcRisk(wave, wind, cur, tdev).idx);
+    const cell = document.createElement('div');
+    cell.className = 'cal-cell ' + st.cls;
+    cell.innerHTML = '<div class="day">' + (i === 0 ? '오늘' : (d.getMonth() + 1) + '/' + d.getDate() + ' (' + dayNames[d.getDay()] + ')') + '</div>'
+      + '<div class="st-ico">' + st.icon + '</div><div class="st-tx">' + st.text + '</div>';
+    wrap.appendChild(cell);
+  }
+}
+function renderHomeMatchSummary(riskIdx) {
+  const wrap = document.getElementById('homeMatchSummary');
+  const region = store.load('region', REGIONS[0]);
+  const recs = recommendPostings(region).slice(0, 3);
+  if (riskIdx < 3) {
+    wrap.innerHTML = '<p class="muted">오늘은 조업이 가능한 날입니다. 바다에 못 나가는 날엔 이곳에서 활동을 추천해 드려요.</p>'
+      + (recs.length ? '<p class="muted">미리보기: ' + recs[0].title + ' 외 ' + Math.max(0, recs.length - 1) + '건</p>' : '');
+    return;
+  }
+  wrap.innerHTML = recs.length === 0
+    ? '<p class="muted">추천할 활동이 없습니다.</p>'
+    : recs.map((p, i) => '<div class="list-item"><div class="row1">'
+        + '<span class="badge ' + CAT_META[p.cat].cls + '">' + CAT_META[p.cat].ico + ' ' + p.cat + '</span></div>'
+        + '<h4>' + (i + 1) + '. ' + p.title + '</h4>'
+        + '<p class="muted">📍 ' + p.region + ' · 📅 ' + p.date + ' · 💰 시급 ' + fmtWon(p.wage) + '</p></div>').join('');
+}
+
+/* ============================================================
+   어촌계 지도 + 목록
+   ============================================================ */
+let spotMap = null;
+function ensureSpotMap() {
+  const el = document.getElementById('spotMap');
+  if (!el) return;
+  if (typeof L === 'undefined') {
+    el.innerHTML = '<div class="map-fallback">🗺️ 지도를 불러오지 못했습니다.<br>인터넷 연결을 확인해 주세요.<br>아래 목록에서 어촌계 정보를 볼 수 있습니다.</div>';
+    return;
+  }
+  const created = !spotMap;
+  if (created) {
+    spotMap = L.map(el, { scrollWheelZoom: false }).setView([33.45, 126.55], 9);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19, attribution: '&copy; OpenStreetMap'
+    }).addTo(spotMap);
+    SPOTS.forEach(s => {
+      const [wave, wind, cur, tdev] = s.days[0];
+      const st = calStatus(calcRisk(wave, wind, cur, tdev).idx);
+      const col = st.cls === 'st-safe' ? '#1F7A45' : (st.cls === 'st-caution' ? '#C67C00' : '#C0392B');
+      const tide = tideOf(0);
+      L.circleMarker(s.latlng, { radius: 11, color: '#fff', weight: 3, fillColor: col, fillOpacity: 0.95 })
+        .addTo(spotMap)
+        .bindPopup('<b>📍 ' + s.name + '</b><br>오늘: ' + st.icon + ' ' + st.text
+          + '<br>날씨: ' + weatherOf(wave, wind)
+          + '<br>파고 ' + wave + 'm · 바람 ' + wind + 'm/s · 물살 ' + cur + 'kn'
+          + '<br>🌊 간조 ' + tide.low + '<br>🌕 만조 ' + tide.high);
+    });
+  }
+  setTimeout(() => {
+    spotMap.invalidateSize();
+    if (created) spotMap.fitBounds(SPOTS.map(s => s.latlng), { padding: [30, 30] });
+  }, 60);
+}
+function renderSpotList() {
+  const tide = tideOf(0);
+  document.getElementById('spotList').innerHTML = SPOTS.map(s => {
+    const [wave, wind, cur, tdev] = s.days[0];
+    const r = calcRisk(wave, wind, cur, tdev);
+    const st = calStatus(r.idx);
+    return '<div class="list-item"><div class="row1"><h4>' + s.name + '</h4>'
+      + '<span class="badge badge-' + LEVELS[r.idx].cls + '">' + st.icon + ' ' + st.text + '</span></div>'
+      + '<p class="muted">📍 ' + s.area + ' · ' + weatherOf(wave, wind) + ' · 파고 ' + wave + 'm · 바람 ' + wind + 'm/s<br>'
+      + '🌊 간조 ' + tide.low + ' · 🌕 만조 ' + tide.high + '</p></div>';
+  }).join('');
+}
+
+/* ============================================================
+   7일 캘린더
+   ============================================================ */
+function renderCalendar() {
+  const spotIdx = Number(document.getElementById('calSpot').value || 0);
+  const spot = SPOTS[spotIdx];
+  const grid = document.getElementById('calGrid');
+  const dayNames = ['일','월','화','수','목','금','토'];
+  grid.innerHTML = '';
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(); d.setDate(d.getDate() + i);
+    const [wave, wind, cur, tdev] = spot.days[i];
+    const r = calcRisk(wave, wind, cur, tdev);
+    const st = calStatus(r.idx);
+    const tide = tideOf(i);
+    const cell = document.createElement('div');
+    cell.className = 'cal-cell ' + st.cls;
+    cell.innerHTML = '<div class="day">' + (i === 0 ? '오늘' : (d.getMonth() + 1) + '/' + d.getDate()) + ' (' + dayNames[d.getDay()] + ')</div>'
+      + '<div class="st-ico">' + st.icon + '</div>'
+      + '<div class="st-tx">' + st.text + '</div>'
+      + '<div class="muted" style="font-size:15px">파고 ' + wave + 'm · 바람 ' + wind + 'm/s</div>'
+      + '<div class="tide">🌊 간조 ' + tide.low + '<br>🌕 만조 ' + tide.high + '</div>';
+    grid.appendChild(cell);
+  }
+}
+
+/* ============================================================
+   동료 현황 (어촌계 단위)
+   ============================================================ */
+function renderPeers() {
+  const idx = Number(document.getElementById('peerSpot').value || 0);
+  const spot = SPOTS[idx];
+  const s = PEER_STATUS[spot.name] || { active: 0, soon: 0, rest: 0, unable: 0 };
+  document.getElementById('peerStatus').innerHTML =
+    '<div class="grid cols-2">'
+    + '<div class="list-item"><div class="row1"><span class="badge badge-safe">▶ 지금 조업 중</span></div><div class="metric" style="font-size:30px">' + s.active + '명</div></div>'
+    + '<div class="list-item"><div class="row1"><span class="badge badge-caution">⏳ 곧 출발 예정</span></div><div class="metric" style="font-size:30px">' + s.soon + '명</div></div>'
+    + '<div class="list-item"><div class="row1"><span class="badge badge-gray">☕ 휴식 중</span></div><div class="metric" style="font-size:30px">' + s.rest + '명</div></div>'
+    + '<div class="list-item"><div class="row1"><span class="badge badge-danger">⛔ 조업 불가</span></div><div class="metric" style="font-size:30px">' + s.unable + '명</div></div>'
+    + '</div>';
+  document.getElementById('peerContact').innerHTML =
+    '<div class="notice blue">📍 <b>' + spot.name + '</b><br>주소: ' + spot.area
+    + '<br>☎ 전화: <a href="tel:' + spot.tel.replace(/-/g, '') + '" style="color:inherit; font-weight:700">' + spot.tel + '</a> (연습용 번호)</div>';
+}
+
+/* ============================================================
+   작업 기록
+   ============================================================ */
+function addRecord(ev) {
+  ev.preventDefault();
+  const qty = parseFloat(document.getElementById('recQty').value);
+  const hours = parseFloat(document.getElementById('recHours').value);
+  const err = document.getElementById('recError');
+  if (!(qty > 0) || !(hours > 0)) { err.classList.add('show'); return false; }
+  err.classList.remove('show');
+  const recs = store.load('records', []);
+  recs.push({ id: uid(), date: document.getElementById('recDate').value, loc: document.getElementById('recLoc').value, item: document.getElementById('recItem').value, qty, hours });
+  store.save('records', recs);
+  document.getElementById('recordForm').reset();
+  document.getElementById('recDate').value = todayStr();
+  renderRecords(); renderStats(); renderHealth();
+  return false;
+}
+function delRecord(id) {
+  store.save('records', store.load('records', []).filter(r => r.id !== id));
+  renderRecords(); renderStats(); renderHealth();
+}
+function renderRecords() {
+  const recs = store.load('records', []).slice().sort((a, b) => b.date.localeCompare(a.date));
+  const tbody = document.getElementById('recordRows');
+  tbody.innerHTML = recs.slice(0, 20).map(r =>
+    '<tr><td>' + r.date + '</td><td>' + r.loc + '</td><td>' + r.item + '</td><td>' + r.qty + '</td><td>' + r.hours + '</td>'
+    + '<td><button class="btn btn-outline btn-sm" onclick="delRecord(\'' + r.id + '\')" aria-label="기록 삭제">🗑 삭제</button></td></tr>').join('');
+  document.getElementById('recordEmpty').style.display = recs.length ? 'none' : 'block';
+}
+function setStatPeriod(p) {
+  state.statPeriod = p;
+  ['week','month','year'].forEach(k => document.getElementById('statP-' + k).classList.toggle('active', k === p));
+  renderStats();
+}
+function renderStats() {
+  const recs = store.load('records', []);
+  const chart = document.getElementById('statChart');
+  const empty = document.getElementById('statEmpty');
+  if (recs.length === 0) { chart.innerHTML = ''; empty.style.display = 'block'; return; }
+  empty.style.display = 'none';
+  const buckets = new Map();
+  const keyFn = {
+    week(d) { const dt = new Date(d); const w = Math.ceil(dt.getDate() / 7); return (dt.getMonth() + 1) + '월 ' + w + '주'; },
+    month(d) { const dt = new Date(d); return dt.getFullYear() + '.' + String(dt.getMonth() + 1).padStart(2, '0'); },
+    year(d) { return new Date(d).getFullYear() + '년'; }
+  }[state.statPeriod];
+  recs.slice().sort((a, b) => a.date.localeCompare(b.date)).forEach(r => { const k = keyFn(r.date); buckets.set(k, (buckets.get(k) || 0) + r.qty); });
+  const entries = [...buckets.entries()].slice(-8);
+  const maxV = Math.max(...entries.map(e => e[1]));
+  chart.innerHTML = entries.map(([lb, v]) =>
+    '<div class="bar-col"><span class="bar-val">' + v.toFixed(1) + '</span>'
+    + '<div class="bar" style="height:' + Math.max(4, Math.round(v / maxV * 130)) + 'px"></div>'
+    + '<span class="bar-lb">' + lb + '</span></div>').join('');
+}
+
+/* ============================================================
+   건강
+   ============================================================ */
+function setCondition(v) {
+  const conds = store.load('conditions', {});
+  conds[todayStr()] = v;
+  store.save('conditions', conds);
+  renderHealth();
+}
+function renderHealth() {
+  const recs = store.load('records', []);
+  const now = new Date();
+  const cutoff = new Date(); cutoff.setDate(now.getDate() - 30);
+  const recent = recs.filter(r => new Date(r.date) >= cutoff);
+  document.getElementById('hFreq').textContent = recent.length + '회';
+  document.getElementById('hAvg').textContent = recent.length
+    ? (recent.reduce((s, r) => s + r.hours, 0) / recent.length).toFixed(1) + '시간' : '기록 없음';
+  const conds = store.load('conditions', {});
+  const condVals = Object.values(conds);
+  document.getElementById('hCond').textContent = condVals.length
+    ? (condVals.reduce((a, b) => a + b, 0) / condVals.length).toFixed(1) + ' / 5' : '기록 없음';
+  const todayCond = conds[todayStr()];
+  [...document.getElementById('condRow').children].forEach((btn, i) => { btn.classList.toggle('sel', todayCond === i + 1); });
+  const dates = new Set(recs.map(r => r.date));
+  let streak = 0;
+  for (let i = 0; i < 30; i++) {
+    const d = new Date(); d.setDate(now.getDate() - i);
+    if (dates.has(d.toISOString().slice(0, 10))) streak++; else break;
+  }
+  document.getElementById('restAlert').innerHTML = streak >= 7
+    ? '<div class="notice red" style="margin-top:var(--space-2)">🛌 <b>휴식을 권해요.</b> 최근 ' + streak + '일 연속 조업하셨습니다. 하루 이상 쉬는 것이 좋습니다.</div>'
+    : '';
+}
+
+/* ============================================================
+   시세 / 판매 방법 비교
+   ============================================================ */
+function renderStrategy() {
+  const item = document.getElementById('priceItem').value || PRICE_DATA[0].item;
+  const qty = parseFloat(document.getElementById('priceQty').value) || 1;
+  const meta = priceOf(item);
+  if (!meta) return;
+  // 세 가지 방법: 직거래(높은 수익/시간 많음/안정 낮음), 도매시장(중간/중간/높음), 온라인(낮음/적음/중간)
+  const direct = Math.round(meta.avg * 1.05);
+  const wholesale = Math.round(meta.avg * 0.90);
+  const online = Math.round(meta.avg * 0.98);
+  const cols = [
+    { key: 'direct', name: '🤝 직거래', unit: direct, income: '높음', time: '많음', stable: '낮음', reco: true },
+    { key: 'wholesale', name: '🏪 도매시장', unit: wholesale, income: '중간', time: '중간', stable: '높음', reco: false },
+    { key: 'online', name: '💻 온라인', unit: online, income: '낮음', time: '적음', stable: '중간', reco: false }
+  ];
+  document.getElementById('strategyResult').innerHTML =
+    '<p style="margin:var(--space-2) 0; font-size:var(--font-size-body-lg)"><b>' + meta.emoji + ' ' + item + ' ' + qty + 'kg</b> 판매 시 예상</p>'
+    + '<div class="compare-grid">'
+    + cols.map(c =>
+        '<div class="compare-col ' + (c.reco ? 'reco' : '') + '">'
+        + (c.reco ? '<span class="badge badge-caution">추천</span>' : '')
+        + '<h4>' + c.name + '</h4>'
+        + '<div class="cprice">' + fmtWon(c.unit * qty) + '</div>'
+        + '<div class="crow">kg당 ' + fmtWon(c.unit) + '</div>'
+        + '<div class="crow">💰 수익 ' + c.income + '</div>'
+        + '<div class="crow">⏱️ 드는 시간 ' + c.time + '</div>'
+        + '<div class="crow">🛡️ 안정성 ' + c.stable + '</div>'
+        + '</div>').join('')
+    + '</div>'
+    + '<p class="muted" style="margin-top:var(--space-2)">📅 ' + meta.peakTip + '</p>';
+}
+function renderPriceTable() {
+  const html = PRICE_DATA.map(p =>
+    '<tr><td>' + p.emoji + ' ' + p.item + '</td><td>' + fmtWon(p.avg) + '</td><td>' + p.range + '</td><td>' + p.peak + '</td></tr>').join('');
+  document.getElementById('priceTable').innerHTML = html;
+  const c = document.getElementById('priceTableC'); if (c) c.innerHTML = html;
+}
+
+/* 소비자 홈 */
+function renderConsumer() { renderPriceTable(); }
+
+/* ============================================================
+   비조업일 매칭
+   ============================================================ */
+function getPostings() { return store.load('postings', SEED_POSTINGS); }
+function recommendPostings(region) {
+  const limit = seedDate(3);
+  return getPostings()
+    .filter(p => p.open && p.date >= todayStr() && p.date <= limit)
+    .sort((a, b) => {
+      const ra = a.region === region ? 0 : 1;
+      const rb = b.region === region ? 0 : 1;
+      if (ra !== rb) return ra - rb;
+      return b.wage - a.wage;   // 시급 높은 순
+    });
+}
+function renderMatch() {
+  const region = document.getElementById('matchRegion').value || store.load('region', REGIONS[0]);
+  store.save('region', region);
+  const recs = recommendPostings(region).slice(0, 3);
+  document.getElementById('matchTop').innerHTML = recs.length === 0
+    ? '<p class="muted">조건에 맞는 활동이 없습니다.</p>'
+    : recs.map((p, i) => '<div class="list-item"><div class="row1">'
+        + '<b style="font-size:22px">' + ['①','②','③'][i] + '</b>'
+        + '<span class="badge ' + CAT_META[p.cat].cls + '">' + CAT_META[p.cat].ico + ' ' + p.cat + '</span>'
+        + (p.region === region ? '<span class="badge badge-safe">📍 내 지역</span>' : '') + '</div>'
+        + '<h4>' + p.title + '</h4>'
+        + '<p class="muted">📍 ' + p.region + ' · 📅 ' + p.date + ' · 🏢 ' + p.org + '</p>'
+        + '<p style="font-weight:700; color:var(--color-primary-deep)">💰 시급 ' + fmtWon(p.wage) + '</p>'
+        + applyBtnHTML(p) + '</div>').join('');
+  renderPostingList();
+  renderMyApps();
+}
+function setMatchCat(cat) {
+  state.matchCat = cat;
+  [...document.getElementById('matchCatTabs').children].forEach(b => b.classList.toggle('active', b.dataset.cat === cat));
+  renderPostingList();
+}
+function applyBtnHTML(p) {
+  const apps = store.load('apps', []);
+  const mine = apps.find(a => a.postId === p.id);
+  if (mine) {
+    const badge = mine.status === '승인' ? 'badge-safe' : (mine.status === '반려' ? 'badge-danger' : 'badge-caution');
+    return '<span class="badge ' + badge + '">신청 상태: ' + mine.status + '</span>';
+  }
+  if (!p.open) return '<span class="badge badge-gray">⏹ 마감</span>';
+  return '<button class="btn btn-primary btn-sm" onclick="applyPosting(\'' + p.id + '\')">🙋 신청하기</button>';
+}
+function renderPostingList() {
+  const listEl = document.getElementById('postingList');
+  let posts = getPostings().slice().sort((a, b) => a.date.localeCompare(b.date));
+  if (state.matchCat !== 'all') posts = posts.filter(p => p.cat === state.matchCat);
+  listEl.innerHTML = posts.map(p =>
+    '<div class="list-item"><div class="row1">'
+    + '<span class="badge ' + CAT_META[p.cat].cls + '">' + CAT_META[p.cat].ico + ' ' + p.cat + '</span>'
+    + (p.open ? '<span class="badge badge-safe">모집중</span>' : '<span class="badge badge-gray">마감</span>') + '</div>'
+    + '<h4>' + p.title + '</h4>'
+    + '<p class="muted">📍 ' + p.region + ' · 📅 ' + p.date + ' · 🏢 ' + p.org + ' · 💰 시급 ' + fmtWon(p.wage) + '</p>'
+    + applyBtnHTML(p) + '</div>').join('');
+  document.getElementById('postingEmpty').style.display = posts.length ? 'none' : 'block';
+}
+function applyPosting(postId) {
+  // 신청 폼 단순화: 이름 + 연락처만
+  const name = (currentUser && currentUser.name) || prompt('성함을 입력해 주세요.');
+  if (!name) return;
+  const phone = (currentUser && currentUser.phone) || prompt('연락처를 입력해 주세요. (예: 010-1234-5678)') || '';
+  const apps = store.load('apps', []);
+  apps.push({ id: uid(), postId, name, phone, status: '대기', at: new Date().toLocaleString('ko-KR') });
+  store.save('apps', apps);
+  alert('신청이 접수되었습니다. 승인되면 알려드릴게요.');
+  renderMatch();
+}
+function renderMyApps() {
+  const apps = store.load('apps', []).slice().reverse();
+  const posts = getPostings();
+  document.getElementById('myApps').innerHTML = apps.map(a => {
+    const p = posts.find(x => x.id === a.postId);
+    const badge = a.status === '승인' ? 'badge-safe' : (a.status === '반려' ? 'badge-danger' : 'badge-caution');
+    const ico = a.status === '승인' ? '✅' : (a.status === '반려' ? '⛔' : '⏳');
+    return '<div class="list-item"><div class="row1">'
+      + '<h4>' + (p ? p.title : '(삭제된 공고)') + '</h4>'
+      + '<span class="badge ' + badge + '">' + ico + ' ' + a.status + '</span></div>'
+      + '<p class="muted">신청일 ' + a.at + (p ? ' · 💰 시급 ' + fmtWon(p.wage) : '') + '</p></div>';
+  }).join('');
+  document.getElementById('myAppsEmpty').style.display = apps.length ? 'none' : 'block';
+}
+
+/* ============================================================
+   내 정보
+   ============================================================ */
+function renderProfile() {
+  const u = currentUser;
+  document.getElementById('pfNick').value = u.nickname || '';
+  document.getElementById('pfName').value = u.name || '';
+  document.getElementById('pfEmail').value = u.email || '';
+  document.getElementById('pfBirth').value = u.birth || '';
+  document.getElementById('pfAddr').value = u.address || '';
+  const careerWrap = document.getElementById('pfCareerWrap');
+  careerWrap.classList.toggle('hidden', u.role !== 'haenyeo');
+  if (u.role === 'haenyeo') document.getElementById('pfCareer').value = u.career || '';
+  // 닉네임 변경 가능 여부 안내
+  const info = document.getElementById('pfNickInfo');
+  if (u.nickChangedAt) {
+    const days = Math.floor((Date.now() - u.nickChangedAt) / 86400000);
+    const left = 90 - days;
+    info.textContent = left > 0 ? '닉네임은 ' + left + '일 후에 다시 변경할 수 있습니다.' : '닉네임을 변경할 수 있습니다.';
+  } else { info.textContent = '닉네임을 변경할 수 있습니다.'; }
+  ['pfSaved','pfPwOk','pfCodeMsg'].forEach(id => document.getElementById(id).classList.add('hidden'));
+  ['pfPwErr','pfDelErr'].forEach(id => document.getElementById(id).classList.remove('show'));
+  ['pfCode','pfCurPw','pfNewPw','pfNewPw2','pfDelPw','pfDelConfirm'].forEach(id => document.getElementById(id).value = '');
+  pfPwCode = null;
+}
+function persistCurrentUser() {
+  const users = getUsers();
+  const i = users.findIndex(x => x.id === currentUser.id);
+  if (i >= 0) { users[i] = currentUser; saveUsers(users); }
+}
+function saveProfileInfo() {
+  const u = currentUser;
+  const newNick = document.getElementById('pfNick').value.trim();
+  if (newNick && newNick !== u.nickname) {
+    // 90일 제한 확인
+    if (u.nickChangedAt && (Date.now() - u.nickChangedAt) < 90 * 86400000) {
+      const days = Math.ceil((90 * 86400000 - (Date.now() - u.nickChangedAt)) / 86400000);
+      alert('닉네임은 90일마다 한 번만 변경할 수 있습니다. ' + days + '일 후에 가능합니다.');
+      document.getElementById('pfNick').value = u.nickname;
+      return;
+    }
+    u.nickname = newNick;
+    u.nickChangedAt = Date.now();
+  }
+  u.name = document.getElementById('pfName').value.trim() || u.name;
+  u.email = document.getElementById('pfEmail').value.trim();
+  u.address = document.getElementById('pfAddr').value.trim();
+  if (u.role === 'haenyeo') u.career = document.getElementById('pfCareer').value;
+  persistCurrentUser();
+  document.getElementById('umName').textContent = u.nickname || u.name;
+  document.getElementById('pfSaved').classList.remove('hidden');
+  renderProfile();
+  document.getElementById('pfSaved').classList.remove('hidden');
+}
+let pfPwCode = null; // 비밀번호 변경용 전화 인증 목업 코드
+function pfSendCode() {
+  pfPwCode = String(Math.floor(100000 + Math.random() * 900000));
+  const msg = document.getElementById('pfCodeMsg');
+  msg.textContent = '📩 ' + (currentUser.phone || '내 전화') + '(으)로 인증번호를 보냈습니다. (연습용 번호: ' + pfPwCode + ')';
+  msg.classList.remove('hidden');
+}
+function changePassword() {
+  const code = document.getElementById('pfCode').value.trim();
+  const cur = document.getElementById('pfCurPw').value;
+  const nw = document.getElementById('pfNewPw').value;
+  const nw2 = document.getElementById('pfNewPw2').value;
+  const err = document.getElementById('pfPwErr');
+  const ok = document.getElementById('pfPwOk');
+  if (!pfPwCode || code !== pfPwCode) { err.textContent = '⛔ 먼저 전화번호 인증을 완료해 주세요.'; err.classList.add('show'); ok.classList.add('hidden'); return; }
+  if (cur !== currentUser.pw) { err.textContent = '⛔ 현재 비밀번호가 맞지 않습니다.'; err.classList.add('show'); ok.classList.add('hidden'); return; }
+  if (nw.length < 4 || nw !== nw2) { err.textContent = '⛔ 새 비밀번호가 맞지 않거나 너무 짧습니다.'; err.classList.add('show'); ok.classList.add('hidden'); return; }
+  err.classList.remove('show');
+  currentUser.pw = nw;
+  persistCurrentUser();
+  pfPwCode = null;
+  document.getElementById('pfCodeMsg').classList.add('hidden');
+  ['pfCode','pfCurPw','pfNewPw','pfNewPw2'].forEach(id => document.getElementById(id).value = '');
+  ok.textContent = '✅ 비밀번호가 변경되었습니다. 다음 로그인부터 새 비밀번호를 사용하세요.';
+  ok.classList.remove('hidden');
+}
+function deleteAccount() {
+  const pw = document.getElementById('pfDelPw').value;
+  const confirmTxt = document.getElementById('pfDelConfirm').value.trim();
+  const err = document.getElementById('pfDelErr');
+  if (pw !== currentUser.pw || confirmTxt !== '이해했습니다') { err.classList.add('show'); return; }
+  err.classList.remove('show');
+  if (!confirm('정말 탈퇴하시겠습니까? 모든 기록이 삭제됩니다.')) return;
+  saveUsers(getUsers().filter(u => u.id !== currentUser.id));
+  // 개인 데이터도 삭제
+  ['records','conditions','apps','products','orders','region','myStatus'].forEach(k => store.remove(k));
+  currentUser = null;
+  store.remove('session');
+  alert('탈퇴가 완료되었습니다. 그동안 이용해 주셔서 감사합니다.');
+  showAuth('landing');
+}
+
+/* ============================================================
+   관리자
+   ============================================================ */
+function renderAdmin() {
+  if (!document.getElementById('postDate').value) document.getElementById('postDate').value = todayStr();
+  renderAdminPostings();
+  renderAdminApps();
+}
+function addPosting(ev) {
+  ev.preventDefault();
+  const title = document.getElementById('postTitle').value.trim();
+  const wage = parseFloat(document.getElementById('postWage').value);
+  const date = document.getElementById('postDate').value;
+  const err = document.getElementById('postError');
+  if (!title || !date || !(wage >= 0)) { err.classList.add('show'); return false; }
+  err.classList.remove('show');
+  const posts = getPostings();
+  posts.push({
+    id: uid(), cat: document.getElementById('postCat').value, title,
+    region: document.getElementById('postRegion').value, date, wage,
+    org: document.getElementById('postOrg').value || '미기재', open: true
+  });
+  store.save('postings', posts);
+  document.getElementById('postingForm').reset();
+  document.getElementById('postDate').value = todayStr();
+  renderAdminPostings();
+  alert('공고가 등록되었습니다.');
+  return false;
+}
+function togglePosting(id) {
+  store.save('postings', getPostings().map(p => p.id === id ? { ...p, open: !p.open } : p));
+  renderAdminPostings();
+}
+function delPosting(id) {
+  store.save('postings', getPostings().filter(p => p.id !== id));
+  renderAdminPostings();
+}
+function renderAdminPostings() {
+  const posts = getPostings().slice().sort((a, b) => a.date.localeCompare(b.date));
+  document.getElementById('adminPostings').innerHTML = posts.map(p =>
+    '<div class="list-item"><div class="row1">'
+    + '<span class="badge ' + CAT_META[p.cat].cls + '">' + CAT_META[p.cat].ico + ' ' + p.cat + '</span>'
+    + (p.open ? '<span class="badge badge-safe">모집중</span>' : '<span class="badge badge-gray">마감</span>') + '</div>'
+    + '<h4>' + p.title + '</h4>'
+    + '<p class="muted">📍 ' + p.region + ' · 📅 ' + p.date + ' · 💰 시급 ' + fmtWon(p.wage) + ' · 🏢 ' + p.org + '</p>'
+    + '<div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:6px">'
+    + '<button class="btn btn-outline btn-sm" onclick="togglePosting(\'' + p.id + '\')">' + (p.open ? '⏹ 마감 처리' : '▶ 다시 모집') + '</button>'
+    + '<button class="btn btn-danger btn-sm" onclick="delPosting(\'' + p.id + '\')">🗑 삭제</button>'
+    + '</div></div>').join('');
+}
+function setAppStatus(id, status) {
+  store.save('apps', store.load('apps', []).map(a => a.id === id ? { ...a, status } : a));
+  renderAdminApps();
+}
+function renderAdminApps() {
+  const apps = store.load('apps', []).slice().reverse();
+  const posts = getPostings();
+  document.getElementById('adminApps').innerHTML = apps.map(a => {
+    const p = posts.find(x => x.id === a.postId);
+    const badge = a.status === '승인' ? 'badge-safe' : (a.status === '반려' ? 'badge-danger' : 'badge-caution');
+    return '<div class="list-item"><div class="row1">'
+      + '<h4>' + a.name + ' <span class="muted" style="font-weight:400">(' + (a.phone || '연락처 미기재') + ')</span></h4>'
+      + '<span class="badge ' + badge + '">' + a.status + '</span></div>'
+      + '<p class="muted">공고: ' + (p ? p.title : '(삭제됨)') + ' · 신청일 ' + a.at + '</p>'
+      + '<div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:6px">'
+      + '<button class="btn btn-success btn-sm" onclick="setAppStatus(\'' + a.id + '\',\'승인\')">✅ 승인</button>'
+      + '<button class="btn btn-danger btn-sm" onclick="setAppStatus(\'' + a.id + '\',\'반려\')">⛔ 반려</button>'
+      + '</div></div>';
+  }).join('');
+  document.getElementById('adminAppsEmpty').style.display = apps.length ? 'none' : 'block';
+}
+
+/* ============================================================
+   인트로 + 초기화
+   ============================================================ */
+function hideIntro() {
+  const el = document.getElementById('intro');
+  el.classList.add('hide');
+  setTimeout(() => { el.style.display = 'none'; }, 700);
+  store.save('introSeen', true);
+}
+(function initIntro() {
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduced || store.load('introSeen', false)) { document.getElementById('intro').style.display = 'none'; }
+  else { setTimeout(hideIntro, 2600); }
+})();
+
+function fillSelect(id, options, valueFn, labelFn) {
+  const sel = document.getElementById(id);
+  if (!sel) return;
+  sel.innerHTML = options.map((o, i) =>
+    '<option value="' + (valueFn ? valueFn(o, i) : o) + '">' + (labelFn ? labelFn(o, i) : o) + '</option>').join('');
+}
+(function init() {
+  if (localStorage.getItem('reblue_postings') === null) store.save('postings', SEED_POSTINGS);
+
+  fillSelect('homeSpot', SPOTS, (s, i) => i, s => s.name);
+  fillSelect('calSpot', SPOTS, (s, i) => i, s => s.name);
+  fillSelect('peerSpot', SPOTS, (s, i) => i, s => s.name);
+  fillSelect('recLoc', SPOTS.map(s => s.name));
+  fillSelect('recItem', PRICE_DATA.map(p => p.item));
+  fillSelect('priceItem', PRICE_DATA.map(p => p.item));
+  fillSelect('matchRegion', REGIONS);
+  fillSelect('postRegion', REGIONS);
+  document.getElementById('matchRegion').value = store.load('region', REGIONS[0]);
+  document.getElementById('recDate').value = todayStr();
+
+  renderPriceTable();
+
+  // 자동 로그인 세션 복원
+  const session = store.load('session', null);
+  if (session && session.userId) {
+    const u = getUsers().find(x => x.id === session.userId);
+    if (u) { currentUser = u; enterApp(); return; }
+  }
+  showAuth('landing');
+})();
+</script>
+</body>
+</html>
